@@ -1,7 +1,6 @@
 import { getOpenCashSession, getCashSessionHistory } from "@/actions/cash-counter"
 import { getPayments } from "@/actions/payments"
 import { CashCounterPanel } from "@/components/finance/cash-counter-panel"
-import { PrintButton } from "@/components/shared/print-button"
 
 export default async function CashCounterPage() {
   const [openSession, history] = await Promise.all([getOpenCashSession(), getCashSessionHistory(10)])
@@ -14,7 +13,6 @@ export default async function CashCounterPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Cash Counter</h1>
         <p className="text-sm text-muted-foreground">Open a session at shift start, close it with daily reconciliation.</p>
       </div>
-        <PrintButton />
       </div>
       <CashCounterPanel openSession={openSession} sessionPayments={sessionPayments} history={history} />
     </div>

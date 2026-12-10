@@ -3,6 +3,8 @@
 import { format } from "date-fns"
 import { rgb, type PDFImage, type PDFPage } from "pdf-lib"
 import { LetterheadDoc, MARGIN_X, safe, wrapText, type BodyRect } from "./letterhead"
+import { drawCode128 } from "@/lib/barcode"
+import { panelByKey } from "@/lib/lab/templates"
 import { buildWithinBudget, prepareImage, type EnsureResult } from "./compress"
 
 const NAVY = rgb(0x1f / 255, 0x3f / 255, 0x9e / 255)
@@ -118,8 +120,30 @@ class Flow {
     this.y -= 20
   }
 
+  /** Solid bar that starts a major part of a long document. */
+  banner(text: string) {
+    this.ensure(60)
+    this.y -= 12
+    this.page.drawRectangle({ x: this.body.x, y: this.y - 18, width: this.body.width, height: 18, color: NAVY })
+    this.textAt(safe(text).toUpperCase(), this.body.x + 8, this.y - 12.5, 9.5, true, rgb(1, 1, 1))
+    this.y -= 24
+  }
+
+  /** Scannable UHID strip, right aligned. */
+  barcode(uhid: string) {
+    const w = 150
+    const h = 22
+    this.ensure(h + 16)
+    const x = this.body.x + this.body.width - w
+    drawCode128(this.page, uhid, x, this.y - h - 4, w, h)
+    this.textAt(safe(uhid), x, this.y - h - 13, 7.5, false, INK, "center", w)
+    this.y -= h + 18
+  }
+
   /** Two-column label/value box. */
   infoBox(pairs: Array<[string, string | null | undefined]>) {
+    const uhid = pairs.find(([k]) => k === "UHID")?.[1]
+    if (uhid) this.barcode(uhid)
     const rows = pairs.filter(([, v]) => v)
     const colW = this.body.width / 2 - 14
     const half = Math.ceil(rows.length / 2)
@@ -253,6 +277,10 @@ export interface PatientInfo {
   gender?: string | null
   phone?: string | null
   address?: string | null
+  /** label/value rows of the patient's recorded history, for clinical documents */
+  history?: Array<[string, string]>
+  /** most recent doctor seen, for bills and receipts */
+  consultant?: string | null
 }
 export interface DoctorInfo {
   name: string
@@ -300,6 +328,7 @@ export async function buildPrescriptionPdf(d: PrescriptionData, imageLevel = 0):
     fl.heading("Diagnosis")
     fl.paragraph(d.diagnosis)
   }
+  patientHistory(fl, d.patient)
   fl.heading("Rx")
   if (d.items.length === 0) fl.paragraph("No medication items listed.", { color: MUTED })
   else
@@ -353,7 +382,7 @@ export interface BillData {
 export async function buildBillPdf(d: BillData): Promise<Uint8Array> {
   const fl = await startDoc(`Invoice ${d.billNumber}`)
   fl.title("INVOICE", [d.billNumber, `Date: ${fmtDate(d.issuedAt)}`, `Status: ${BILL_STATUS[d.status] ?? d.status}`])
-  fl.infoBox([...patientPairs(d.patient, d.issuedAt, "Bill date"), ["Address", d.patient.address], ["Service", d.service], ["Insurance", d.insurance]])
+  fl.infoBox([...patientPairs(d.patient, d.issuedAt, "Bill date"), ["Doctor", d.patient.consultant], ["Address", d.patient.address], ["Service", d.service], ["Insurance", d.insurance]])
   fl.heading("Items")
   fl.table(
     [
@@ -416,7 +445,7 @@ export interface ReceiptData {
 export async function buildReceiptPdf(d: ReceiptData): Promise<Uint8Array> {
   const fl = await startDoc(`Receipt ${d.receiptNumber}`)
   fl.title("PAYMENT RECEIPT", [d.receiptNumber, `Date: ${fmtDateTime(d.paidAt)}`])
-  fl.infoBox([...patientPairs(d.patient, d.paidAt, "Paid on"), ["Bill no.", d.billNumber], ["Method", METHOD[d.method] ?? d.method], ["Reference", d.referenceNumber], ["Received by", d.receivedBy]])
+  fl.infoBox([...patientPairs(d.patient, d.paidAt, "Paid on"), ["Doctor", d.patient.consultant], ["Bill no.", d.billNumber], ["Method", METHOD[d.method] ?? d.method], ["Reference", d.referenceNumber], ["Received by", d.receivedBy]])
   fl.space(8)
   fl.totals([{ label: "Amount received", value: inr(d.amount), bold: true, rule: true }])
   fl.paragraph(`Received with thanks from ${d.patient.name} the sum of ${amountInWords(d.amount)}.`, { size: 9.5 })
@@ -484,9 +513,13 @@ export interface ReportData {
   doctor?: DoctorInfo | null
   labResults: Array<{ testName: string; value: string; unit?: string | null; referenceRange?: string | null; flag: string }>
   signature?: Uint8Array | null
+  labNo?: string | null
+  /** key of the hospital lab format, when the report was made from one */
+  panelKey?: string | null
 }
 
 export async function buildReportPdf(d: ReportData, imageLevel = 0): Promise<Uint8Array> {
+  if (d.type === "LAB" && panelByKey(d.panelKey)) return buildLabFormatPdf(d)
   const fl = await startDoc(d.title)
   fl.title(d.type === "LAB" ? "LABORATORY REPORT" : "RADIOLOGY REPORT", [d.title, `Date: ${fmtDate(d.reportDate)}`, `Status: ${d.status === "COMPLETED" ? "Completed" : "Pending"}`])
   fl.infoBox([...patientPairs(d.patient, d.reportDate, "Report date"), ["Modality", d.modality], ["Referred by", d.doctor ? drName(d.doctor.name) : null]])
@@ -528,6 +561,129 @@ export async function buildReportPdf(d: ReportData, imageLevel = 0): Promise<Uin
   return fl.doc.finish()
 }
 
+// ── lab report in the hospital's own format ──────────────────────────────
+
+async function buildLabFormatPdf(d: ReportData): Promise<Uint8Array> {
+  const panel = panelByKey(d.panelKey)!
+  const fl = await startDoc(d.title)
+  fl.title(panel.department, [`Date: ${fmtDate(d.reportDate)}`])
+  fl.infoBox([
+    ["Name", d.patient.name],
+    ["UHID", d.patient.uhid],
+    ["Age / Sex", ageSex(d.patient)],
+    ["Phone", d.patient.phone],
+    ["Lab No", d.labNo],
+    ["Ref by", d.doctor ? drName(d.doctor.name) : "Self"],
+  ])
+  fl.heading(panel.method ? `${panel.title} (${panel.method})` : panel.title)
+  const rows: Cell[][] = []
+  const byName = new Map(d.labResults.map((r) => [r.testName, r]))
+  let heading: string | undefined
+  for (const row of panel.rows) {
+    heading = row.heading ?? heading
+    const r = byName.get(row.name)
+    if (!r) continue
+    if (heading) {
+      rows.push([{ text: heading, bold: true }, "", "", ""])
+      heading = undefined
+    }
+    const abnormal = r.flag !== "NORMAL"
+    rows.push([r.testName, { text: abnormal ? `${r.value}  ${r.flag === "LOW" ? "L" : "H"}` : r.value, bold: abnormal, color: abnormal ? RED : INK }, r.unit || "", r.referenceRange || ""])
+  }
+  fl.table(
+    [
+      { header: "Test", w: 40 },
+      { header: "Result", w: 20, align: "center" },
+      { header: "Unit", w: 18, align: "center" },
+      { header: "Reference range", w: 22, align: "center" },
+    ],
+    rows,
+    { size: 9.2 },
+  )
+  if (d.impression) {
+    fl.heading("Remarks")
+    fl.paragraph(d.impression)
+  }
+  fl.space(4)
+  fl.paragraph("------------- END OF THE REPORT -------------", { color: MUTED })
+  fl.space(10)
+  await fl.signature({ name: "LAB TECHNICIAN", role: "Lumi Hospital Laboratory" })
+  return fl.doc.finish()
+}
+
+// ── consultation sheet (doctor's typed notes on the letterhead) ──────────
+
+function patientHistory(fl: Awaited<ReturnType<typeof startDoc>>, p: PatientInfo) {
+  if (!p.history?.length) return
+  fl.heading("Patient history")
+  for (const [label, value] of p.history) fl.paragraph(`${label}: ${value}`, { size: 9 })
+}
+
+export interface SheetData {
+  issuedAt: Date | string
+  patient: PatientInfo
+  doctor: DoctorInfo
+  presentComplaints: string
+  historyOfPresentIllness?: string | null
+  familyHistory?: string | null
+  generalAdvice?: string | null
+  signature?: Uint8Array | null
+}
+
+export async function buildSheetPdf(d: SheetData, imageLevel = 0): Promise<Uint8Array> {
+  const fl = await startDoc("Consultation")
+  fl.title("CONSULTATION", [`Date: ${fmtDate(d.issuedAt)}`])
+  fl.infoBox([...patientPairs(d.patient, d.issuedAt), ["Doctor", drName(d.doctor.name)], ["Speciality", d.doctor.specialization]])
+  const sections: Array<[string, string | null | undefined]> = [
+    ["Present complaints", d.presentComplaints],
+    ["History of present illness", d.historyOfPresentIllness],
+    ["Family history", d.familyHistory],
+    ["General advice", d.generalAdvice],
+  ]
+  for (const [heading, text] of sections) {
+    if (!text) continue
+    fl.heading(heading)
+    fl.paragraph(text)
+  }
+  patientHistory(fl, d.patient)
+  fl.space(14)
+  const img = await prepareImage(d.signature, imageLevel)
+  await fl.signature({ name: drName(d.doctor.name), role: d.doctor.specialization, image: img })
+  return fl.doc.finish()
+}
+
+// ── section export: just one part of the CRM, on the letterhead ──────────
+
+export type ListBlock =
+  | { heading?: string; columns: Array<{ header: string; w: number; align?: Align }>; rows: string[][] }
+  | { heading?: string; pairs: Array<[string, string | null | undefined]> }
+  | { heading?: string; text: string }
+  | { heading?: string; banner: string }
+
+export interface ListData {
+  title: string
+  patient?: PatientInfo
+  blocks: ListBlock[]
+}
+
+export async function buildListPdf(d: ListData): Promise<Uint8Array> {
+  const fl = await startDoc(d.title)
+  fl.title(d.title.toUpperCase(), [`Date: ${fmtDate(new Date())}`])
+  if (d.patient) fl.infoBox([...patientPairs(d.patient, new Date(), "Printed on"), ["Address", d.patient.address]])
+  for (const b of d.blocks) {
+    if (b.heading) fl.heading(b.heading)
+    if ("banner" in b) fl.banner(b.banner)
+    else if ("columns" in b) {
+      if (b.rows.length) fl.table(b.columns, b.rows, { size: 8.4 })
+      else fl.paragraph("No records.", { color: MUTED })
+    } else if ("pairs" in b) {
+      const rows = b.pairs.map(([k, v]) => [k, v || "-"])
+      fl.table([{ header: "Field", w: 30 }, { header: "Details", w: 70 }], rows)
+    } else fl.paragraph(b.text)
+  }
+  return fl.doc.finish()
+}
+
 // ── (f) refund note ──────────────────────────────────────────────────────
 
 export interface RefundData {
@@ -546,7 +702,7 @@ export interface RefundData {
 export async function buildRefundPdf(d: RefundData): Promise<Uint8Array> {
   const fl = await startDoc("Refund note")
   fl.title("REFUND NOTE", [`Requested: ${fmtDate(d.requestedAt)}`, `Status: ${d.status[0] + d.status.slice(1).toLowerCase()}`])
-  fl.infoBox([...patientPairs(d.patient, d.requestedAt, "Requested"), ["Bill no.", d.billNumber], ["Method", METHOD[d.method] ?? d.method], ["Processed", d.processedAt ? fmtDateTime(d.processedAt) : null], ["Processed by", d.processedBy]])
+  fl.infoBox([...patientPairs(d.patient, d.requestedAt, "Requested"), ["Doctor", d.patient.consultant], ["Bill no.", d.billNumber], ["Method", METHOD[d.method] ?? d.method], ["Processed", d.processedAt ? fmtDateTime(d.processedAt) : null], ["Processed by", d.processedBy]])
   fl.heading("Reason")
   fl.paragraph(d.reason)
   fl.space(6)
@@ -560,7 +716,7 @@ export async function buildRefundPdf(d: RefundData): Promise<Uint8Array> {
 
 // ── size-guaranteed generation ───────────────────────────────────────────
 
-export type PdfKind = "prescription" | "bill" | "receipt" | "certificate" | "report" | "refund"
+export type PdfKind = "prescription" | "bill" | "receipt" | "certificate" | "report" | "refund" | "sheet"
 
 /** Builds the PDF, re-encoding / dropping signature images if it would exceed the byte budget. */
 export function generatePdf(kind: "prescription", data: PrescriptionData): Promise<EnsureResult>
@@ -569,6 +725,7 @@ export function generatePdf(kind: "receipt", data: ReceiptData): Promise<EnsureR
 export function generatePdf(kind: "certificate", data: CertificateData): Promise<EnsureResult>
 export function generatePdf(kind: "report", data: ReportData): Promise<EnsureResult>
 export function generatePdf(kind: "refund", data: RefundData): Promise<EnsureResult>
+export function generatePdf(kind: "sheet", data: SheetData): Promise<EnsureResult>
 export function generatePdf(kind: PdfKind, data: unknown): Promise<EnsureResult> {
   switch (kind) {
     case "prescription":
@@ -583,6 +740,8 @@ export function generatePdf(kind: PdfKind, data: unknown): Promise<EnsureResult>
       return buildWithinBudget((l) => buildReportPdf(data as ReportData, l))
     case "refund":
       return buildWithinBudget(() => buildRefundPdf(data as RefundData))
+    case "sheet":
+      return buildWithinBudget((l) => buildSheetPdf(data as SheetData, l))
   }
 }
 

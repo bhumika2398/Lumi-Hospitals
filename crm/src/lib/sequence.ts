@@ -38,3 +38,10 @@ export async function generateAppointmentCode(tx: Tx) {
   const value = await nextValue(tx, `APPOINTMENT-${year}`)
   return `APT-${year}-${String(value).padStart(6, "0")}`
 }
+
+/** 000201/26 — lab number in the format used on Lumi's printed reports. */
+export async function generateLabNumber(tx: Tx) {
+  const year = new Date().getFullYear()
+  const value = await nextValue(tx, `LAB-${year}`)
+  return `${String(200 + value).padStart(6, "0")}/${String(year).slice(-2)}`
+}

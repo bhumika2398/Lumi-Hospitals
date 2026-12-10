@@ -14,10 +14,11 @@ export const dynamic = "force-dynamic"
 const ALLOWED: Record<PdfKind, StaffRole[]> = {
   prescription: ["ADMIN", "DOCTOR"],
   certificate: ["ADMIN", "DOCTOR"],
-  report: ["ADMIN", "DOCTOR"],
+  report: ["ADMIN", "DOCTOR", "RECEPTIONIST"], // reception: lab reports only, checked below
   bill: ["ADMIN", "BILLING", "RECEPTIONIST"],
   receipt: ["ADMIN", "BILLING", "RECEPTIONIST"],
   refund: ["ADMIN", "BILLING"],
+  sheet: ["ADMIN", "DOCTOR"],
 }
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/
 
@@ -57,7 +58,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     return new NextResponse("Could not generate document", { status: 500 })
   }
   if (!built) return new NextResponse("Not found", { status: 404 })
-  if (user.role === "DOCTOR" && built.doctorId !== user.id) return new NextResponse("Forbidden", { status: 403 })
+  // Lab reports are handled by the lab desk, so any doctor may open them and reception may print them.
+  const labReport = kind === "report" && built.category === "LAB_REPORT"
+  if (user.role === "DOCTOR" && built.doctorId !== user.id && !labReport) return new NextResponse("Forbidden", { status: 403 })
+  if (user.role === "RECEPTIONIST" && kind === "report" && !labReport) return new NextResponse("Forbidden", { status: 403 })
 
   const { bytes } = built.result
   await storePdf({ kind: kind as PdfKind, id, patientId: built.patientId, bytes, title: built.title, fileName: built.filename, category: built.category, uploadedById: user.id })

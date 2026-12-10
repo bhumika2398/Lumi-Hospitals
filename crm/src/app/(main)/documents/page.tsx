@@ -17,6 +17,7 @@ const KINDS = [
   { key: "certificate", label: "Certificates" },
   { key: "report", label: "Reports" },
   { key: "refund", label: "Refunds" },
+  { key: "sheet", label: "Consultations" },
 ]
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`)
@@ -53,7 +54,7 @@ export default async function DocumentsPage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {sp.kind && sp.kind in { prescription: 1, bill: 1, receipt: 1, certificate: 1, report: 1, refund: 1 } && (
+          {sp.kind && sp.kind in { prescription: 1, bill: 1, receipt: 1, certificate: 1, report: 1, refund: 1, sheet: 1 } && (
             <SectionPdfActions kind={sp.kind as "bill"} label={`all ${sp.kind === "bill" ? "invoice" : sp.kind}s`} filters={{ from: sp.from, to: sp.to }} />
           )}
           <RefreshAllButton />

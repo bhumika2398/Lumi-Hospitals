@@ -31,3 +31,15 @@ ADMIN, DOCTOR, RECEPTIONIST, BILLING (see `requireRole()` in `src/actions/*`). D
 ## Deploy (Vercel)
 Second Vercel project with **Root Directory = `crm`**. Env: `DATABASE_URL`, `DIRECT_URL`, `PUBLIC_SITE_ORIGIN`, Supabase keys.
 For migrations/db push use the direct (non-pooled) URL. The seed needs `../web/src/data/site.js`, so run it from the repo root checkout (locally), not on Vercel.
+
+## Hospital data, barcodes and lab reports
+```bash
+npx prisma db push                           # adds the new tables
+npm run db:seed:lumi                         # staff roster, pharmacy price list, lab test menu, hospital charges
+LUMI_CONFIRM_RESET=yes npm run db:reset-data # DELETES all patient/billing/stock records (back up first); then run db:seed:lumi again
+npm run db:seed:demo                         # optional: 1-2 sample records per section (local database only)
+```
+- `db:seed:lumi -- --real-doctors-only` deactivates the placeholder website doctors. Website online booking matches doctors by slug, so update the website roster at the same time.
+- UHID barcodes are Code 128. Tube/wristband labels are 50 x 25 mm (`/api/labels/<patientId>`); `/scan` opens a patient from a USB scanner.
+- Lab report formats and reference ranges live in `src/lib/lab/templates.ts`.
+- Every section has View / Print / Download (letterhead PDF) and "Choose file" attachments (4 MB, stored in the database).

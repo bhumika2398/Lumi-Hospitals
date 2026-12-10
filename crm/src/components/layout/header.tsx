@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Search, Plus, Menu, Printer } from "lucide-react"
+import { Search, Plus, Menu } from "lucide-react"
 import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -20,16 +20,21 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { NavPanel } from "@/components/layout/sidebar-nav"
 import { initials } from "@/lib/format"
 import { logout } from "@/actions/auth"
+import { ChangePasswordDialog } from "@/components/layout/change-password"
 
 export function Header({ user }: { user: { name: string; role: string; permissions?: string[] } }) {
   const router = useRouter()
   const [query, setQuery] = useState("")
   const [menuOpen, setMenuOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault()
-    if (query.trim()) {
-      router.push(`/search?q=${encodeURIComponent(query.trim())}`)
+    const q = query.trim()
+    if (/^LH-\d{4}-\d{6}$/i.test(q)) {
+      router.push(`/scan?code=${encodeURIComponent(q.toUpperCase())}`)
+    } else if (q) {
+      router.push(`/search?q=${encodeURIComponent(q)}`)
     }
   }
 
@@ -60,19 +65,6 @@ export function Header({ user }: { user: { name: string; role: string; permissio
           />
         </div>
       </form>
-
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="gap-1.5"
-        aria-label="Print this page"
-        title="Print this page"
-        onClick={() => window.print()}
-      >
-        <Printer className="h-4 w-4" />
-        <span className="hidden md:inline">Print</span>
-      </Button>
 
       <Button
         size="sm"
@@ -107,12 +99,13 @@ export function Header({ user }: { user: { name: string; role: string; permissio
             </DropdownMenuLabel>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled>Account settings</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setPasswordOpen(true)}>Change password</DropdownMenuItem>
           <DropdownMenuItem onClick={() => logout()} className="text-destructive">
             Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
     </header>
   )
 }

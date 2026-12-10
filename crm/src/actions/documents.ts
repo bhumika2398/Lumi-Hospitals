@@ -83,6 +83,7 @@ export async function refreshAllStoredPdfs() {
     certificate: (await prisma.certificate.findMany({ select: { id: true } })).map((r) => r.id),
     report: (await prisma.clinicalReport.findMany({ select: { id: true } })).map((r) => r.id),
     refund: (await prisma.refund.findMany({ select: { id: true } })).map((r) => r.id),
+    sheet: (await prisma.clinicalSheet.findMany({ select: { id: true } })).map((r) => r.id),
   }
   let done = 0
   let failed = 0

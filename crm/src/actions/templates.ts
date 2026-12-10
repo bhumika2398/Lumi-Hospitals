@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { getCurrentUser } from "@/lib/auth"
 import { doctorTemplateSchema, type DoctorTemplateInput } from "@/lib/validations/emr"
 
-export async function getDoctorTemplates(doctorId: string, type?: "SOAP" | "PRESCRIPTION" | "CERTIFICATE") {
+export async function getDoctorTemplates(doctorId: string, type?: "SOAP" | "PRESCRIPTION" | "CERTIFICATE" | "CONSULTATION") {
   return prisma.doctorTemplate.findMany({
     where: { doctorId, type },
     orderBy: { name: "asc" },

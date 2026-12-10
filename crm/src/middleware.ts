@@ -19,16 +19,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const hasSession = request.cookies.has(SESSION_COOKIE)
-
+  // Always let the login page load. A cookie can outlive its session (expiry,
+  // password change), and redirecting on the cookie alone loops forever between
+  // /login and /dashboard. The login page redirects valid sessions itself.
   if (PUBLIC_PATHS.includes(pathname)) {
-    if (hasSession) {
-      return NextResponse.redirect(new URL("/dashboard", request.url))
-    }
     return NextResponse.next()
   }
 
-  if (!hasSession) {
+  if (!request.cookies.has(SESSION_COOKIE)) {
     const loginUrl = new URL("/login", request.url)
     return NextResponse.redirect(loginUrl)
   }

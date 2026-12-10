@@ -3,6 +3,7 @@ import { getCurrentUserOrNull } from "@/lib/auth"
 import { SidebarNav } from "@/components/layout/sidebar-nav"
 import { Header } from "@/components/layout/header"
 import { AccessGuard } from "@/components/layout/access-guard"
+import { RouteSectionBar } from "@/components/shared/section-bar"
 
 export const dynamic = "force-dynamic"
 
@@ -22,7 +23,10 @@ export default async function MainLayout({ children }: { children: React.ReactNo
             <span className="text-base font-semibold">Lumi Hospitals</span>
             <span className="text-xs text-muted-foreground">Printed {new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} by {user.name}</span>
           </div>
-          <AccessGuard role={user.role} permissions={user.permissions}>{children}</AccessGuard>
+          <AccessGuard role={user.role} permissions={user.permissions}>
+            <RouteSectionBar role={user.role} permissions={user.permissions} />
+            {children}
+          </AccessGuard>
         </main>
       </div>
     </div>

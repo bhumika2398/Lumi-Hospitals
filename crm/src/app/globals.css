@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -53,19 +53,19 @@
  *   hue 255 across the neutral/primary scale; --destructive stays red.
  */
 :root {
-  --background: oklch(0.98 0.007 255);
+  --background: oklch(0.972 0.007 255);
   --foreground: oklch(0.28 0.035 255);
-  --card: oklch(1 0 0);
+  --card: oklch(1 0 0 / 72%);
   --card-foreground: oklch(0.28 0.035 255);
-  --popover: oklch(1 0 0);
+  --popover: oklch(1 0 0 / 94%);
   --popover-foreground: oklch(0.28 0.035 255);
   --primary: oklch(0.48 0.133 255);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.95 0.028 255);
   --secondary-foreground: oklch(0.3 0.056 255);
   --muted: oklch(0.96 0.014 255);
-  --muted-foreground: oklch(0.53 0.028 255);
-  --accent: oklch(0.88 0.095 255);
+  --muted-foreground: oklch(0.49 0.028 255);
+  --accent: oklch(0.935 0.032 255);
   --accent-foreground: oklch(0.32 0.114 255);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.92 0.021 255);
@@ -76,7 +76,12 @@
   --chart-3: oklch(0.6 0.13 175);
   --chart-4: oklch(0.62 0.19 300);
   --chart-5: oklch(0.64 0.19 40);
-  --radius: 0.625rem;
+  --radius: 0.5rem;
+  --glass-chrome: oklch(1 0 0 / 68%);
+  --glass-border: oklch(0.89 0.018 255 / 85%);
+  --glass-shadow: inset 0 1px 0 oklch(1 0 0 / 70%), 0 1px 2px oklch(0.3 0.05 255 / 5%), 0 4px 16px oklch(0.3 0.05 255 / 5%);
+  --backdrop-a: oklch(0.91 0.035 255 / 70%);
+  --backdrop-b: oklch(0.93 0.022 225 / 60%);
   --sidebar: oklch(0.99 0.004 255);
   --sidebar-foreground: oklch(0.28 0.035 255);
   --sidebar-primary: oklch(0.48 0.133 255);
@@ -90,9 +95,9 @@
 .dark {
   --background: oklch(0.2 0.028 255);
   --foreground: oklch(0.96 0.014 255);
-  --card: oklch(0.24 0.031 255);
+  --card: oklch(0.255 0.031 255 / 72%);
   --card-foreground: oklch(0.96 0.014 255);
-  --popover: oklch(0.24 0.031 255);
+  --popover: oklch(0.24 0.031 255 / 94%);
   --popover-foreground: oklch(0.96 0.014 255);
   --primary: oklch(0.62 0.170 255);
   --primary-foreground: oklch(0.145 0 0);
@@ -111,6 +116,11 @@
   --chart-3: oklch(0.65 0.13 175);
   --chart-4: oklch(0.68 0.18 300);
   --chart-5: oklch(0.68 0.18 40);
+  --glass-chrome: oklch(0.22 0.028 255 / 70%);
+  --glass-border: oklch(1 0 0 / 11%);
+  --glass-shadow: inset 0 1px 0 oklch(1 0 0 / 5%), 0 4px 16px oklch(0 0 0 / 22%);
+  --backdrop-a: oklch(0.29 0.05 255 / 60%);
+  --backdrop-b: oklch(0.27 0.035 225 / 50%);
   --sidebar: oklch(0.22 0.028 255);
   --sidebar-foreground: oklch(0.96 0.014 255);
   --sidebar-primary: oklch(0.62 0.170 255);
@@ -127,14 +137,243 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Quiet static backdrop that gives the frosted surfaces something to sit on. */
+    background-image:
+      radial-gradient(90rem 50rem at 0% 0%, var(--backdrop-a), transparent 65%),
+      radial-gradient(70rem 50rem at 100% 100%, var(--backdrop-b), transparent 65%);
+    background-attachment: fixed;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
   }
   html {
     @apply font-sans;
   }
 }
+/* Glass surfaces. Translucency comes from the --card / --popover tokens. */
+@layer components {
+  [data-slot="card"] {
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+  /* backdrop-filter creates a stacking context: lift the card in use so inline menus are not covered. */
+  [data-slot="card"]:focus-within {
+    position: relative;
+    z-index: 10;
+  }
+  [data-slot="table-container"] {
+    border-radius: var(--radius-lg);
+  }
+  :not([data-slot="card"] *)[data-slot="table-container"] {
+    background-color: var(--card);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+}
+
+/* Unlayered so these win over the components' own utility classes. */
+[data-slot="sidebar"],
+body header.border-b {
+  background-color: var(--glass-chrome);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+body header.border-b {
+  position: relative;
+  z-index: 30;
+}
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"],
+[data-slot="sheet-content"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="select-content"] {
+  border-color: var(--glass-border);
+  backdrop-filter: blur(20px) saturate(1.3);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --card: oklch(1 0 0);
+    --popover: oklch(1 0 0);
+    --glass-chrome: oklch(1 0 0);
+  }
+  .dark {
+    --card: oklch(0.24 0.031 255);
+    --popover: oklch(0.24 0.031 255);
+    --glass-chrome: oklch(0.22 0.028 255);
+  }
+  body {
+    background-image: none;
+  }
+  *, *::before, *::after {
+    backdrop-filter: none !important;
+  }
+}
+
 @media print {
+  :root {
+    --background: #fff;
+    --card: #fff;
+    --popover: #fff;
+  }
+  *, *::before, *::after { backdrop-filter: none !important; }
+  [data-slot="card"] { box-shadow: none; }
   @page { margin: 12mm; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff !important; }
   thead { display: table-header-group; }
   tr, svg { break-inside: avoid; }
+}
+
+/* Popups show the whole form at once: wide on desktop, fields side by side.
+   overflow stays "auto" only as a safety net for phones and very long lists. */
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+}
+
+@media (min-width: 640px) {
+  [data-slot="dialog-content"]:has(form) {
+    max-width: min(46rem, calc(100vw - 2rem)) !important;
+  }
+  [data-slot="dialog-content"]:has([data-wide]) {
+    max-width: min(66rem, calc(100vw - 2rem)) !important;
+  }
+  [data-slot="dialog-content"] form:is(.space-y-3, .space-y-4) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+    gap: 0.625rem 0.75rem;
+  }
+  [data-slot="dialog-content"] form:is(.space-y-3, .space-y-4) > * {
+    margin-block: 0 !important;
+    min-width: 0;
+  }
+  [data-slot="dialog-content"] form:is(.space-y-3, .space-y-4) > :is(button, .grid, .col-span-full, [data-slot="dialog-header"], [data-slot="dialog-footer"]) {
+    grid-column: 1 / -1;
+  }
+  [data-slot="dialog-content"] textarea {
+    min-height: 3.25rem;
+  }
+}
+
+/* Short laptop screens: tighten the vertical spacing. */
+@media (min-width: 640px) and (max-height: 760px) {
+  [data-slot="dialog-content"] {
+    gap: 0.625rem;
+    padding-block: 0.75rem;
+  }
+  [data-slot="dialog-content"] [data-slot="dialog-header"] {
+    gap: 0.25rem;
+  }
+  [data-slot="dialog-content"] [data-slot="dialog-footer"] {
+    margin-bottom: -0.75rem;
+    padding-block: 0.625rem;
+  }
+  [data-slot="dialog-content"] textarea {
+    min-height: 2.75rem;
+  }
+}
+
+/* ── Hospital glass: calm teal and blue light behind frosted white surfaces ── */
+:root {
+  --card: oklch(1 0 0 / 58%);
+  --glass-chrome: oklch(1 0 0 / 55%);
+  --glass-border: oklch(1 0 0 / 80%);
+  --glass-shadow: inset 0 1px 0 oklch(1 0 0 / 80%), 0 0 0 1px oklch(0.6 0.06 230 / 10%), 0 8px 28px oklch(0.4 0.07 230 / 9%);
+}
+.dark {
+  --card: oklch(0.27 0.032 240 / 58%);
+  --glass-border: oklch(1 0 0 / 12%);
+}
+body {
+  background-color: oklch(0.965 0.012 210);
+  background-image:
+    radial-gradient(55rem 38rem at 8% -5%, oklch(0.86 0.08 190 / 75%), transparent 65%),
+    radial-gradient(50rem 40rem at 100% 8%, oklch(0.85 0.075 250 / 70%), transparent 65%),
+    radial-gradient(60rem 42rem at 75% 105%, oklch(0.9 0.065 165 / 70%), transparent 65%),
+    radial-gradient(40rem 32rem at 5% 100%, oklch(0.89 0.05 285 / 45%), transparent 65%);
+  background-attachment: fixed;
+}
+.dark body, body.dark, .dark {
+  background-color: oklch(0.19 0.028 240);
+}
+.dark body {
+  background-image:
+    radial-gradient(55rem 38rem at 8% -5%, oklch(0.38 0.07 190 / 45%), transparent 65%),
+    radial-gradient(50rem 40rem at 100% 8%, oklch(0.36 0.08 250 / 45%), transparent 65%);
+}
+[data-slot="card"] {
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+.hero {
+  background-image: linear-gradient(105deg, oklch(0.9 0.07 190 / 70%), oklch(0.9 0.055 245 / 60%) 60%, oklch(1 0 0 / 40%));
+}
+.dark .hero {
+  background-image: linear-gradient(105deg, oklch(0.4 0.07 190 / 45%), oklch(0.35 0.07 250 / 40%));
+}
+.tint-blue { --h: 250; }
+.tint-teal { --h: 195; }
+.tint-violet { --h: 295; }
+.tint-green { --h: 155; }
+.tint-amber { --h: 75; }
+.tint-rose { --h: 18; }
+.tint,
+[data-slot="card"].tint {
+  background-color: transparent;
+  background-image: linear-gradient(150deg, oklch(0.93 0.058 var(--h) / 85%), oklch(1 0 0 / 55%) 85%);
+  border: 1px solid oklch(0.82 0.07 var(--h) / 55%);
+}
+.tint-icon {
+  background: oklch(1 0 0 / 70%);
+  color: oklch(0.5 0.12 var(--h));
+}
+.dark .tint,
+.dark [data-slot="card"].tint {
+  background-image: linear-gradient(150deg, oklch(0.38 0.07 var(--h) / 55%), oklch(0.27 0.03 var(--h) / 40%));
+  border-color: oklch(0.55 0.08 var(--h) / 35%);
+}
+.dark .tint-icon {
+  background: oklch(1 0 0 / 10%);
+  color: oklch(0.82 0.1 var(--h));
+}
+/* Table header and inputs pick up the glass too. */
+[data-slot="table-header"] {
+  background: oklch(0.9 0.045 215 / 40%);
+}
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="select-trigger"] {
+  background-color: oklch(1 0 0 / 65%);
+}
+.dark [data-slot="input"],
+.dark [data-slot="textarea"],
+.dark [data-slot="select-trigger"] {
+  background-color: oklch(1 0 0 / 6%);
+}
+@media print {
+  body { background: #fff !important; }
+}
+
+/* Each area carries its colour into table headings and the top of its cards. */
+main:has([data-hue="blue"]) { --area: 250; }
+main:has([data-hue="teal"]) { --area: 195; }
+main:has([data-hue="violet"]) { --area: 295; }
+main:has([data-hue="green"]) { --area: 155; }
+main:has([data-hue="amber"]) { --area: 75; }
+main:has([data-hue="rose"]) { --area: 18; }
+main:has([data-hue]) [data-slot="table-header"] {
+  background: oklch(0.91 0.055 var(--area) / 55%);
+}
+main:has([data-hue]) [data-slot="card"]:not(.tint, .hero) {
+  background-image: linear-gradient(180deg, oklch(0.93 0.05 var(--area, 250) / 55%), transparent 6rem);
+}
+.dark main:has([data-hue]) [data-slot="table-header"] {
+  background: oklch(0.4 0.06 var(--area) / 40%);
+}
+.dark main:has([data-hue]) [data-slot="card"]:not(.tint, .hero) {
+  background-image: linear-gradient(180deg, oklch(0.38 0.06 var(--area, 250) / 35%), transparent 6rem);
 }

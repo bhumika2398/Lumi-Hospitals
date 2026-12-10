@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { getCurrentUser } from "@/lib/auth"
+import { getCurrentUser, requireRole } from "@/lib/auth"
 import { serializeDecimal } from "@/lib/serialize"
 import {
   clinicalReportSchema,
@@ -43,6 +43,7 @@ export async function createClinicalReport(
 }
 
 export async function deleteClinicalReport(patientId: string, id: string) {
+  await requireRole("ADMIN", "DOCTOR")
   await prisma.clinicalReport.delete({ where: { id } })
   revalidatePath(`/patients/${patientId}`)
 }

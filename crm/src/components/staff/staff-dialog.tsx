@@ -132,7 +132,7 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
           Add staff
         </Button>
       )}
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent>
         {created ? (
           <div className="space-y-4">
             <DialogHeader>
@@ -143,7 +143,7 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
             <Button className="w-full" onClick={() => close(false)}>Done</Button>
           </div>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
+          <form onSubmit={submit} className="flex flex-col gap-3" data-wide>
             <DialogHeader>
               <DialogTitle>{editing ? "Edit staff" : "Add staff"}</DialogTitle>
               <DialogDescription>
@@ -151,7 +151,7 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
               </DialogDescription>
             </DialogHeader>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="st-name">Full name</Label>
                 <Input id="st-name" required value={name} onChange={(e) => setName(e.target.value)} />
@@ -199,7 +199,7 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
             </div>
 
             {!editing && (
-              <div className="space-y-2 rounded-md border p-3">
+              <div className="grid items-center gap-x-4 gap-y-2 rounded-md border px-3 py-2 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-3">
                   <label htmlFor="st-auto" className="text-sm font-medium">
                     Auto-generate password
@@ -208,11 +208,11 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
                   <Switch id="st-auto" checked={autoPassword} onCheckedChange={setAutoPassword} />
                 </div>
                 {!autoPassword && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="st-pw">Password (min 8 characters)</Label>
                     <div className="flex gap-2">
                       <Input
                         id="st-pw"
+                        aria-label="Password (min 8 characters)"
+                        placeholder="Password (min 8 characters)"
                         type={showPassword ? "text" : "password"}
                         minLength={8}
                         required
@@ -230,13 +230,11 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </Button>
                     </div>
-                  </div>
                 )}
               </div>
             )}
 
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Access</h3>
+            <div>
               <ScopePicker
                 role={role}
                 useDefaults={useDefaults}

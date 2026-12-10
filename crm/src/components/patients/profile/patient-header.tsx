@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { UhidBarcode } from "@/components/patients/uhid-barcode"
+import { WhatsAppButton } from "@/components/patients/whatsapp-button"
 import {
   Select,
   SelectContent,
@@ -38,7 +40,7 @@ export function PatientHeader({ patient, allTags }: { patient: Patient; allTags:
   }
 
   return (
-    <div className="rounded-xl border bg-background p-5">
+    <div data-slot="card" className="rounded-xl bg-card p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
           <Avatar className="h-16 w-16">
@@ -91,6 +93,7 @@ export function PatientHeader({ patient, allTags }: { patient: Patient; allTags:
               ))}
             </SelectContent>
           </Select>
+          <WhatsAppButton patientId={patient.id} name={patientDisplayName(patient)} phone={patient.phone} />
           <Button
             variant="outline"
             size="sm"
@@ -115,6 +118,9 @@ export function PatientHeader({ patient, allTags }: { patient: Patient; allTags:
             }
           />
         </div>
+      </div>
+      <div className="mt-4 border-t pt-4">
+        <UhidBarcode patientId={patient.id} uhid={patient.uhid} />
       </div>
     </div>
   )

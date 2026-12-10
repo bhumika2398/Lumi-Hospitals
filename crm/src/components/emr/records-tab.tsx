@@ -42,7 +42,6 @@ export function RecordsTab({
   reports: Reports
   records: Records
 }) {
-  const labReports = reports.filter((r) => r.type === "LAB")
   const radiologyReports = reports.filter((r) => r.type === "RADIOLOGY")
 
   return (
@@ -53,21 +52,6 @@ export function RecordsTab({
           {records.certificates.length > 0 && <SectionPdfActions kind="certificate" label="all certificates" filters={{ patientId }} />}
         </div>
       )}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Lab Reports</CardTitle>
-          <EntityDialog title="Add Lab Report">
-            {(close) => <ReportForm patientId={patientId} type="LAB" onDone={close} />}
-          </EntityDialog>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {labReports.length === 0 && <p className="text-sm text-muted-foreground">None recorded.</p>}
-          {labReports.map((r) => (
-            <ReportRow key={r.id} patientId={patientId} report={r} />
-          ))}
-        </CardContent>
-      </Card>
-
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Radiology Reports</CardTitle>

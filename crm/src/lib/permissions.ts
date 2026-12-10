@@ -9,7 +9,10 @@ export const SCOPES = [
   { key: "waiting-list", label: "Waiting list", group: "Care" },
   { key: "follow-ups", label: "Follow-ups", group: "Care" },
   { key: "communications", label: "Communications", group: "Care" },
-  { key: "inventory", label: "Inventory", group: "Care" },
+  { key: "inventory", label: "Pharmacy & stock", group: "Care" },
+  { key: "lab", label: "Laboratory", group: "Clinical" },
+  { key: "rate-card", label: "Rate card", group: "Finance" },
+  { key: "directory", label: "Staff directory", group: "Other" },
   { key: "clinical", label: "Clinical (availability, templates, signature)", group: "Clinical" },
   { key: "billing", label: "Billing & refunds", group: "Finance" },
   { key: "finance", label: "Finance (cash counter, expenses, dues)", group: "Finance" },
@@ -28,9 +31,9 @@ export const ALL_SCOPES: Scope[] = SCOPES.map((s) => s.key)
 
 export const ROLE_DEFAULTS: Record<string, Scope[]> = {
   ADMIN: ALL_SCOPES,
-  DOCTOR: ["dashboard", "patients", "appointments", "queue", "follow-ups", "clinical", "calendar", "schedule"],
-  RECEPTIONIST: ["dashboard", "patients", "appointments", "queue", "waiting-list", "follow-ups", "communications", "calendar", "schedule"],
-  BILLING: ["dashboard", "patients", "billing", "finance", "services", "reports", "inventory"],
+  DOCTOR: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "follow-ups", "clinical", "calendar", "schedule"],
+  RECEPTIONIST: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "waiting-list", "follow-ups", "communications", "calendar", "schedule"],
+  BILLING: ["rate-card", "directory", "dashboard", "patients", "billing", "finance", "services", "reports", "inventory"],
 }
 
 export function scopesFor(user: { role: string; permissions?: string[] | null }): Scope[] {
@@ -54,6 +57,10 @@ const PATH_SCOPES: [string, Scope][] = [
   ["/follow-ups", "follow-ups"],
   ["/communications", "communications"],
   ["/inventory", "inventory"],
+  ["/lab", "lab"],
+  ["/rate-card", "rate-card"],
+  ["/directory", "directory"],
+  ["/scan", "patients"],
   ["/templates", "clinical"],
   ["/settings/signature", "clinical"],
   ["/billing", "billing"],

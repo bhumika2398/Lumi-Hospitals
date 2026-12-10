@@ -140,8 +140,8 @@ export function MedicineFormDialog({ item, trigger }: MedicineFormDialogProps) {
           )
         }
       />
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-        <form onSubmit={handleSubmit}>
+      <DialogContent>
+        <form onSubmit={handleSubmit} data-wide>
           <DialogHeader>
             <DialogTitle>{isEdit ? "Edit Medicine" : "Add Medicine to Inventory"}</DialogTitle>
             <DialogDescription>
@@ -151,8 +151,8 @@ export function MedicineFormDialog({ item, trigger }: MedicineFormDialogProps) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4 sm:grid-cols-2">
-            <div className="sm:col-span-2 space-y-1.5">
+          <div className="grid gap-x-4 gap-y-3 py-2 sm:grid-cols-3">
+            <div className="space-y-1.5">
               <Label htmlFor="med-name">Medicine Name *</Label>
               <Input
                 id="med-name"
@@ -277,7 +277,7 @@ export function MedicineFormDialog({ item, trigger }: MedicineFormDialogProps) {
               />
             </div>
 
-            <div className="sm:col-span-2 space-y-1.5">
+            <div className="sm:col-span-3 space-y-1.5">
               <Label htmlFor="med-desc">Description / Clinical Notes</Label>
               <Textarea
                 id="med-desc"

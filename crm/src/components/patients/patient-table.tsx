@@ -12,6 +12,8 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { bloodGroupLabels, patientStatusLabels } from "@/lib/labels"
 import { calculateAge, initials, patientDisplayName } from "@/lib/format"
+import { code128Svg } from "@/lib/barcode"
+import { WhatsAppButton } from "@/components/patients/whatsapp-button"
 
 type Patients = Awaited<ReturnType<typeof getPatients>>["patients"]
 
@@ -25,12 +27,13 @@ export function PatientTable({ patients }: { patients: Patients }) {
       <TableHeader>
         <TableRow>
           <TableHead>Patient</TableHead>
-          <TableHead>UHID</TableHead>
+          <TableHead>UHID barcode</TableHead>
           <TableHead>Phone</TableHead>
           <TableHead>Age / Gender</TableHead>
           <TableHead>Blood Group</TableHead>
           <TableHead>Tags</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead>Message</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -44,7 +47,12 @@ export function PatientTable({ patients }: { patients: Patients }) {
                 <span className="font-medium">{patientDisplayName(patient)}</span>
               </Link>
             </TableCell>
-            <TableCell className="text-muted-foreground">{patient.uhid}</TableCell>
+            <TableCell>
+              <div className="w-fit rounded-md border bg-white px-1.5 pt-1 text-center">
+                <div role="img" aria-label={`Barcode for ${patient.uhid}`} className="[&>svg]:h-7 [&>svg]:w-36" dangerouslySetInnerHTML={{ __html: code128Svg(patient.uhid) }} />
+                <p className="font-mono text-[11px] tracking-wider text-black">{patient.uhid}</p>
+              </div>
+            </TableCell>
             <TableCell>{patient.phone}</TableCell>
             <TableCell>
               {calculateAge(patient.dob) ?? "—"}
@@ -67,6 +75,9 @@ export function PatientTable({ patients }: { patients: Patients }) {
               <Badge variant={patient.status === "ACTIVE" ? "default" : "secondary"}>
                 {patientStatusLabels[patient.status]}
               </Badge>
+            </TableCell>
+            <TableCell>
+              <WhatsAppButton patientId={patient.id} name={patientDisplayName(patient)} phone={patient.phone} />
             </TableCell>
           </TableRow>
         ))}

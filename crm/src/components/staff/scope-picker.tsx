@@ -26,14 +26,22 @@ export function ScopePicker({
   const toggle = (key: string, on: boolean) => onChange(on ? [...value, key] : value.filter((k) => k !== key))
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-        <label htmlFor="use-role-defaults" className="text-sm font-medium">
-          Use role defaults
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-1.5">
+        <label htmlFor="use-role-defaults" className="mr-auto text-sm font-medium">
+          Access: use role defaults
           <span className="block text-xs font-normal text-muted-foreground">
-            {(ROLE_DEFAULTS[role] ?? []).length} sections for this role
+            {useDefaults
+              ? `${(ROLE_DEFAULTS[role] ?? []).length} sections for this role`
+              : `${value.length} of ${SCOPES.length} sections selected`}
           </span>
         </label>
+        {!useDefaults && (
+          <div className="flex gap-1">
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(SCOPES.map((s) => s.key))}>Select all</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onChange([])}>Clear</Button>
+          </div>
+        )}
         <Switch
           id="use-role-defaults"
           checked={useDefaults}
@@ -45,20 +53,14 @@ export function ScopePicker({
       </div>
 
       {!useDefaults && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">{value.length} of {SCOPES.length} selected</span>
-            <div className="flex gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => onChange(SCOPES.map((s) => s.key))}>Select all</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onChange([])}>Clear</Button>
-            </div>
-          </div>
+        <div className="space-y-1.5">
+          <div className="grid items-start gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-5">
           {GROUPS.map((g) => (
-            <fieldset key={g} className="space-y-1.5">
+            <fieldset key={g} className="space-y-1">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g}</legend>
-              <div className="grid gap-1.5 sm:grid-cols-2">
+              <div className="grid gap-0.5">
                 {SCOPES.filter((s) => s.group === g).map((s) => (
-                  <label key={s.key} className="flex items-start gap-2 rounded-md border px-2.5 py-2 text-sm hover:bg-muted/50">
+                  <label key={s.key} className="flex items-start gap-1.5 rounded px-1 py-px text-xs leading-4 hover:bg-muted/50">
                     <Checkbox
                       className="mt-0.5"
                       checked={value.includes(s.key)}
@@ -70,6 +72,7 @@ export function ScopePicker({
               </div>
             </fieldset>
           ))}
+          </div>
           {value.length === 0 && (
             <p className="text-xs text-amber-600">No sections selected: the role defaults will apply.</p>
           )}

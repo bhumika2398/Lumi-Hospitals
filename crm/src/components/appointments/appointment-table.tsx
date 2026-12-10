@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { MoreHorizontal } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { appointmentStatusColors, appointmentStatusLabels, appointmentTypeLabels } from "@/lib/labels"
-import { cancelAppointment, checkInAppointment, rescheduleAppointment } from "@/actions/appointments"
+import { cancelAppointment, checkInAppointment, updateAppointmentStatus, rescheduleAppointment } from "@/actions/appointments"
 import type { getAppointments } from "@/actions/appointments"
 
 type Appointments = Awaited<ReturnType<typeof getAppointments>>["appointments"]
@@ -63,9 +63,10 @@ function AppointmentRow({ appointment: apt }: { appointment: Appointments[number
   const [cancelOpen, setCancelOpen] = useState(false)
   const [rescheduleOpen, setRescheduleOpen] = useState(false)
 
-  const canCheckIn = ["SCHEDULED", "CONFIRMED"].includes(apt.status) && isToday(apt.scheduledAt)
-  const canCancel = ["SCHEDULED", "CONFIRMED", "CHECKED_IN"].includes(apt.status)
-  const canReschedule = ["SCHEDULED", "CONFIRMED"].includes(apt.status)
+  const canConfirm = apt.status === "PENDING"
+  const canCheckIn = ["PENDING", "CONFIRMED"].includes(apt.status) && isToday(apt.scheduledAt)
+  const canCancel = ["PENDING", "CONFIRMED", "ARRIVED"].includes(apt.status)
+  const canReschedule = ["PENDING", "CONFIRMED"].includes(apt.status)
 
   return (
     <TableRow>
@@ -93,6 +94,23 @@ function AppointmentRow({ appointment: apt }: { appointment: Appointments[number
             }
           />
           <DropdownMenuContent align="end">
+            {canConfirm && (
+              <DropdownMenuItem
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    try {
+                      await updateAppointmentStatus(apt.id, "CONFIRMED")
+                      toast.success("Appointment confirmed")
+                    } catch {
+                      toast.error("Could not confirm")
+                    }
+                  })
+                }
+              >
+                Confirm
+              </DropdownMenuItem>
+            )}
             {canCheckIn && (
               <DropdownMenuItem
                 disabled={pending}

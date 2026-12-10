@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { generatePdf, type PatientInfo, type PdfKind } from "@/lib/pdf/documents"
 import { loadImageBytes } from "@/lib/pdf/compress"
 
-export const PDF_KINDS: PdfKind[] = ["prescription", "bill", "receipt", "certificate", "report", "refund"]
+export const PDF_KINDS: PdfKind[] = ["prescription", "bill", "receipt", "certificate", "report", "refund", "sheet"]
 
 type PatientRow = {
   firstName: string
@@ -17,7 +17,7 @@ type PatientRow = {
   city: string | null
   state: string | null
 }
-const patientInfo = (p: PatientRow): PatientInfo => ({
+export const patientInfo = (p: PatientRow): PatientInfo => ({
   name: [p.firstName, p.lastName].filter(Boolean).join(" "),
   uhid: p.uhid,
   age: p.dob ? differenceInYears(new Date(), p.dob) : null,
@@ -26,7 +26,44 @@ const patientInfo = (p: PatientRow): PatientInfo => ({
   address: [p.addressLine1, p.city, p.state].filter(Boolean).join(", ") || null,
 })
 
-async function signatureFor(doctorId: string | null | undefined) {
+/** The patient's recorded diagnoses and history, printed on prescriptions and consultation sheets. */
+export async function patientWithHistory(p: PatientRow & { id: string }): Promise<PatientInfo> {
+  const where = { patientId: p.id }
+  const [diagnoses, allergies, chronic, surgeries, family, meds] = await Promise.all([
+    prisma.diagnosis.findMany({ where, take: 8 }),
+    prisma.allergy.findMany({ where }),
+    prisma.chronicDisease.findMany({ where }),
+    prisma.surgicalHistory.findMany({ where }),
+    prisma.familyHistoryEntry.findMany({ where }),
+    prisma.currentMedication.findMany({ where }),
+  ])
+  const list = (items: string[]) => [...new Set(items.filter(Boolean))].join(", ")
+  const rows: Array<[string, string]> = [
+    ["Diagnosis", list(diagnoses.map((d) => d.description))],
+    ["Allergies", list(allergies.map((a) => (a.reaction ? `${a.allergen} (${a.reaction})` : a.allergen)))],
+    ["Chronic conditions", list(chronic.map((c) => c.name))],
+    ["Past surgeries", list(surgeries.map((s) => s.procedure))],
+    ["Family history", list(family.map((f) => `${f.relation}: ${f.condition}`))],
+    ["Current medicines", list(meds.map((m) => m.medicineName))],
+  ]
+  return { ...patientInfo(p), history: rows.filter(([, v]) => v) }
+}
+
+/** Doctors this patient has consulted, newest first. */
+export async function doctorsSeen(patientId: string) {
+  const query = { where: { patientId }, select: { doctor: { select: { name: true } } }, take: 5 } as const
+  const [visits, appointments] = await Promise.all([
+    prisma.encounter.findMany({ ...query, orderBy: { encounterDate: "desc" } }),
+    prisma.appointment.findMany({ ...query, orderBy: { scheduledAt: "desc" } }),
+  ])
+  return [...new Set([...visits, ...appointments].map((v) => `Dr. ${v.doctor.name.replace(/^Dr\.?\s*/i, "")}`))]
+}
+
+export async function withConsultant(p: PatientRow & { id: string }): Promise<PatientInfo> {
+  return { ...patientInfo(p), consultant: (await doctorsSeen(p.id))[0] ?? null }
+}
+
+export async function signatureFor(doctorId: string | null | undefined) {
   if (!doctorId) return null
   const sig = await prisma.digitalSignature.findUnique({ where: { doctorId }, select: { signatureUrl: true } })
   return loadImageBytes(sig?.signatureUrl)
@@ -51,7 +88,7 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
       const result = await generatePdf("prescription", {
         id: rx.id,
         issuedAt: rx.issuedAt,
-        patient: patientInfo(rx.patient),
+        patient: await patientWithHistory(rx.patient),
         doctor: { name: rx.doctor.name, specialization: rx.doctor.specialization },
         diagnosis: rx.diagnosis,
         notes: rx.notes,
@@ -67,7 +104,7 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
         billNumber: b.billNumber,
         issuedAt: b.issuedAt,
         status: b.status,
-        patient: patientInfo(b.patient),
+        patient: await withConsultant(b.patient),
         service: b.service?.name,
         insurance: b.insurance ? `${b.insurance.provider} - ${b.insurance.policyNumber}` : null,
         items: b.items.map((i) => ({ description: i.description, quantity: i.quantity, unitPrice: n(i.unitPrice), taxRatePercent: n(i.taxRatePercent), taxAmount: n(i.taxAmount), amount: n(i.amount) })),
@@ -87,7 +124,7 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
       const result = await generatePdf("receipt", {
         receiptNumber: p.receiptNumber,
         paidAt: p.paidAt,
-        patient: patientInfo(p.patient),
+        patient: await withConsultant(p.patient),
         billNumber: p.bill?.billNumber,
         method: p.method,
         referenceNumber: p.referenceNumber,
@@ -121,7 +158,7 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
       const result = await generatePdf("report", {
         title: r.title,
         type: r.type,
-        modality: r.modality,
+        modality: r.modality === "custom" ? null : r.modality,
         findings: r.findings,
         impression: r.impression,
         status: r.status,
@@ -130,8 +167,25 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
         doctor: r.doctor ? { name: r.doctor.name, specialization: r.doctor.specialization } : null,
         labResults: r.labResults,
         signature: await signatureFor(r.doctorId),
+        labNo: r.labNo,
+        panelKey: r.modality,
       })
       return { patientId: r.patientId, doctorId: r.doctorId, filename: `Report-${r.patient.uhid}`, title: `Report - ${r.title}`, category: r.type === "LAB" ? "LAB_REPORT" : "OTHER", result }
+    }
+    case "sheet": {
+      const s = await prisma.clinicalSheet.findUnique({ where: { id }, include: { patient: true, doctor: true } })
+      if (!s) return null
+      const result = await generatePdf("sheet", {
+        issuedAt: s.createdAt,
+        patient: await patientWithHistory(s.patient),
+        doctor: { name: s.doctor.name, specialization: s.doctor.specialization },
+        presentComplaints: s.presentComplaints,
+        historyOfPresentIllness: s.historyOfPresentIllness,
+        familyHistory: s.familyHistory,
+        generalAdvice: s.generalAdvice,
+        signature: await signatureFor(s.doctorId),
+      })
+      return { patientId: s.patientId, doctorId: s.doctorId, filename: `Consultation-${s.patient.uhid}`, title: `Consultation - ${s.createdAt.toISOString().slice(0, 10)}`, category: "PRESCRIPTION", result }
     }
     case "refund": {
       const f = await prisma.refund.findUnique({ where: { id }, include: { patient: true, bill: true, processedBy: true } })
@@ -140,7 +194,7 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
         id: f.id,
         requestedAt: f.requestedAt,
         processedAt: f.processedAt,
-        patient: patientInfo(f.patient),
+        patient: await withConsultant(f.patient),
         billNumber: f.bill?.billNumber,
         amount: n(f.amount),
         method: f.method,

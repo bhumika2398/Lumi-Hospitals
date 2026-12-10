@@ -6,7 +6,6 @@ import { useState } from "react"
 import { Download } from "lucide-react"
 import type { getWorkloadAnalytics } from "@/actions/schedule"
 import { Button } from "@/components/ui/button"
-import { PrintButton } from "@/components/shared/print-button"
 import { statusLabel, STATUS_STYLE } from "./status"
 
 type Result = Awaited<ReturnType<typeof getWorkloadAnalytics>>
@@ -82,7 +81,6 @@ export function WorkloadPanel({ data, baseQuery }: { data: Result; baseQuery: st
               </Link>
             ))}
           </div>
-          <PrintButton label="Print" />
         </div>
       </div>
 

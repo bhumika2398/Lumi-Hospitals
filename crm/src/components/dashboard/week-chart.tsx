@@ -12,9 +12,9 @@ export function WeekChart({ week }: { week: Day[] }) {
         return (
           <div key={i} className="flex flex-col items-center gap-1.5 text-center">
             <span className="text-xs font-semibold tabular-nums">{d.appts}</span>
-            <div className="flex h-24 w-full items-end rounded-lg bg-muted/60 p-1">
+            <div className="flex h-24 w-full items-end rounded-md bg-muted/60 p-1">
               <div
-                className={`w-full rounded-md ${today ? "bg-primary" : "bg-primary/45"}`}
+                className={`w-full rounded-sm ${today ? "bg-primary" : "bg-primary/45"}`}
                 style={{ height: `${Math.max(6, (d.appts / maxA) * 100)}%` }}
               />
             </div>

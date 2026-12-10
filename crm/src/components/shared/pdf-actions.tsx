@@ -2,7 +2,7 @@ import { Download, Printer } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export type PdfActionKind = "prescription" | "bill" | "receipt" | "certificate" | "report" | "refund"
+export type PdfActionKind = "prescription" | "bill" | "receipt" | "certificate" | "report" | "refund" | "sheet"
 
 /** "Print" opens the letterhead PDF inline in a new tab (browser PDF viewer prints it); "PDF" downloads it. */
 export function PdfActions({

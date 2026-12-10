@@ -31,6 +31,10 @@ import {
   FileBarChart,
   UserCog,
   Archive,
+  FlaskConical,
+  IndianRupee,
+  Contact,
+  ScanBarcode,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { canAccess, type Scope } from "@/lib/permissions"
@@ -44,22 +48,22 @@ interface NavItem {
 
 interface NavGroup {
   label: string
-  dot: string
-  text: string
   items: NavItem[]
 }
 
 const navGroups: NavGroup[] = [
   {
     label: "Care",
-    dot: "bg-blue-500",
-    text: "text-blue-600 dark:text-blue-400",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, scope: "dashboard" },
       { href: "/patients", label: "Patients", icon: Users, scope: "patients" },
       { href: "/appointments", label: "Appointments", icon: CalendarDays, scope: "appointments" },
       { href: "/queue", label: "Queue", icon: ListOrdered, scope: "queue" },
-      { href: "/inventory", label: "Inventory", icon: Boxes, scope: "inventory" },
+      { href: "/scan", label: "Scan Barcode", icon: ScanBarcode, scope: "patients" },
+      { href: "/lab", label: "Laboratory", icon: FlaskConical, scope: "lab" },
+      { href: "/inventory", label: "Pharmacy & Stock", icon: Boxes, scope: "inventory" },
+      { href: "/rate-card", label: "Rate Card", icon: IndianRupee, scope: "rate-card" },
+      { href: "/directory", label: "Staff Directory", icon: Contact, scope: "directory" },
       { href: "/waiting-list", label: "Waiting List", icon: Clock, scope: "waiting-list" },
       { href: "/follow-ups", label: "Follow-ups", icon: CheckSquare, scope: "follow-ups" },
       { href: "/communications", label: "Communications", icon: MessageSquare, scope: "communications" },
@@ -67,8 +71,6 @@ const navGroups: NavGroup[] = [
   },
   {
     label: "Clinical",
-    dot: "bg-violet-500",
-    text: "text-violet-600 dark:text-violet-400",
     items: [
       { href: "/appointments/availability", label: "Doctor Availability", icon: CalendarClock, scope: "schedule" },
       { href: "/templates", label: "Doctor Templates", icon: FileEdit, scope: "clinical" },
@@ -80,8 +82,6 @@ const navGroups: NavGroup[] = [
   },
   {
     label: "Billing & Finance",
-    dot: "bg-emerald-500",
-    text: "text-emerald-600 dark:text-emerald-400",
     items: [
       { href: "/billing", label: "Billing", icon: Receipt, scope: "billing" },
       { href: "/billing/refunds", label: "Refunds", icon: Undo2, scope: "billing" },
@@ -96,8 +96,6 @@ const navGroups: NavGroup[] = [
   },
   {
     label: "Website",
-    dot: "bg-pink-500",
-    text: "text-pink-600 dark:text-pink-400",
     items: [
       { href: "/website/content", label: "Site Content", icon: Globe, scope: "website" },
       { href: "/website/reviews", label: "Reviews", icon: MessagesSquare, scope: "website" },
@@ -106,8 +104,6 @@ const navGroups: NavGroup[] = [
   },
   {
     label: "Calendar",
-    dot: "bg-orange-500",
-    text: "text-orange-600 dark:text-orange-400",
     items: [{ href: "/calendar", label: "Calendar", icon: CalendarCheck2, scope: "schedule" }],
   },
 ]
@@ -141,8 +137,7 @@ export function NavPanel({
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 px-3 space-y-4">
         {visibleGroups.map((group) => (
           <div key={group.label} className="space-y-1">
-            <p className={cn("flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-wide", group.text)}>
-              <span className={cn("h-1.5 w-1.5 rounded-full", group.dot)} />
+            <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {group.label}
             </p>
             {group.items.map((item) => {
@@ -159,13 +154,13 @@ export function NavPanel({
                   href={item.href}
                   onClick={onNavigate}
                   className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-3 lg:py-2 text-sm font-medium transition-colors",
+                    "flex items-center gap-3 rounded-md px-3 py-3 lg:py-1.5 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      : "text-foreground/80 hover:bg-primary/8 hover:text-foreground"
                   )}
                 >
-                  <Icon className={cn("h-4 w-4 shrink-0", !isActive && group.text)} />
+                  <Icon className={cn("h-4 w-4 shrink-0", !isActive && "text-muted-foreground")} />
                   <span className="truncate">{item.label}</span>
                 </Link>
               )
@@ -179,7 +174,7 @@ export function NavPanel({
 
 export function SidebarNav({ role = "ADMIN", permissions = [] }: { role?: string; permissions?: string[] }) {
   return (
-    <aside className="sticky top-0 hidden h-dvh print:!hidden w-64 shrink-0 self-start flex-col border-r bg-background lg:flex">
+    <aside data-slot="sidebar" className="sticky top-0 hidden h-dvh print:!hidden w-64 shrink-0 self-start flex-col border-r bg-background lg:flex">
       <NavPanel role={role} permissions={permissions} />
     </aside>
   )

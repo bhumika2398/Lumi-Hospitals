@@ -8,7 +8,6 @@ import {
   getReportOptions, getOverviewReport, getRevenueReport, getDepartmentsReport,
   getDoctorsReport, getInventoryReport, getAppointmentsReport,
 } from "@/actions/analytics"
-import { PrintButton } from "@/components/shared/print-button"
 import { ReportFilterBar } from "@/components/reports/filter-bar"
 import { ReportView } from "@/components/reports/report-view"
 import { REPORT_TABS, resolveRange, type ReportFilters, type ReportTab } from "@/components/reports/types"
@@ -65,7 +64,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
           <p className="text-sm text-muted-foreground print:hidden">{range.label} — compared with the previous period of equal length.</p>
         </div>
-        <PrintButton />
       </div>
 
       {/* Print-only title block */}

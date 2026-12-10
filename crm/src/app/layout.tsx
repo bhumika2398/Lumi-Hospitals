@@ -18,7 +18,7 @@ export default function RootLayout({
       lang="en"
       className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col bg-muted/30">
+      <body className="min-h-full flex flex-col">
         <TooltipProvider delay={200}>
           {children}
           <Toaster richColors position="top-right" />

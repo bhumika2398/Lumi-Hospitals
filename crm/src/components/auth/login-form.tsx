@@ -21,14 +21,18 @@ export function LoginForm() {
     const fd = new FormData(e.currentTarget)
     startTransition(async () => {
       try {
-        await login({
+        const res = await login({
           email: String(fd.get("email") || ""),
           password: String(fd.get("password") || ""),
         })
+        if (res.error) {
+          setError(res.error)
+          return
+        }
         router.push("/dashboard")
         router.refresh()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not sign in")
+      } catch {
+        setError("Could not sign in. Check that the server and database are running.")
       }
     })
   }
@@ -57,7 +61,7 @@ export function LoginForm() {
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={pending} className="w-full">
-            {pending ? "Signing in…" : "Sign In"}
+            {pending ? "Signing in…" : "Sign in"}
           </Button>
         </form>
       </CardContent>

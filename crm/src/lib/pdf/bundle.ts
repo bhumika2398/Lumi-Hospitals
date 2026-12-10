@@ -12,6 +12,7 @@ export const BUNDLE_ALLOWED: Record<PdfKind, StaffRole[]> = {
   bill: ["ADMIN", "BILLING", "RECEPTIONIST"],
   receipt: ["ADMIN", "BILLING", "RECEPTIONIST"],
   refund: ["ADMIN", "BILLING"],
+  sheet: ["ADMIN", "DOCTOR"],
 }
 
 export const BUNDLE_MAX = 300
@@ -57,6 +58,8 @@ export async function bundleIds(kind: PdfKind, role: StaffRole, userId: string, 
       return pick(await prisma.certificate.findMany({ where: { ...pat, ...doc, ...(win ? { createdAt: win } : {}) }, select: { id: true }, orderBy: { createdAt: "desc" }, take }))
     case "report":
       return pick(await prisma.clinicalReport.findMany({ where: { ...pat, ...doc, ...(win ? { createdAt: win } : {}) }, select: { id: true }, orderBy: { createdAt: "desc" }, take }))
+    case "sheet":
+      return pick(await prisma.clinicalSheet.findMany({ where: { ...pat, ...doc, ...(win ? { createdAt: win } : {}) }, select: { id: true }, orderBy: { createdAt: "desc" }, take }))
     case "refund":
       return pick(await prisma.refund.findMany({ where: { ...pat, ...(win ? { requestedAt: win } : {}) }, select: { id: true }, orderBy: { requestedAt: "desc" }, take }))
   }

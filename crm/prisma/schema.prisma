@@ -66,6 +66,7 @@ model User {
   clinicalReportsOrdered ClinicalReport[]  @relation("ClinicalReportDoctor")
   referralsWritten      ReferralNote[]     @relation("ReferralFromDoctor")
   certificatesIssued    Certificate[]      @relation("CertificateDoctor")
+  clinicalSheets        ClinicalSheet[]    @relation("SheetDoctor")
 
   paymentsReceived   Payment[]        @relation("PaymentReceivedBy")
   refundsProcessed   Refund[]         @relation("RefundProcessedBy")
@@ -199,7 +200,8 @@ model Patient {
   @@index([status])
   @@index([registrationStatus])
   @@index([firstName, lastName])
-  storedPdfs StoredPdf[]
+  storedPdfs     StoredPdf[]
+  clinicalSheets ClinicalSheet[]
 }
 
 model Tag {
@@ -1059,6 +1061,7 @@ enum DoctorTemplateType {
   SOAP
   PRESCRIPTION
   CERTIFICATE
+  CONSULTATION
 }
 
 model DoctorTemplate {
@@ -1072,6 +1075,10 @@ model DoctorTemplate {
   assessment String?
   plan       String?
   content    String?
+  presentComplaints       String?
+  historyOfPresentIllness String?
+  familyHistory           String?
+  generalAdvice           String?
   createdAt  DateTime           @default(now())
 
   @@index([doctorId])
@@ -1105,6 +1112,8 @@ model ClinicalReport {
   encounter     Encounter?           @relation(fields: [encounterId], references: [id])
   type          ClinicalReportType
   title         String
+  labNo         String?
+  sampleGroup   String?
   modality      String?
   findings      String?
   impression    String?
@@ -1367,3 +1376,64 @@ model AuditLog {
   @@index([timestamp])
 }
 
+
+// ─────────────────────────────────────────────────────────────────────────
+// Consultation sheet — typed by the doctor, printed on the Lumi letterhead.
+// familyHistory / generalAdvice are null when the doctor toggles them off.
+// ─────────────────────────────────────────────────────────────────────────
+model ClinicalSheet {
+  id                      String   @id @default(cuid())
+  patientId               String
+  patient                 Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId                String
+  doctor                  User     @relation("SheetDoctor", fields: [doctorId], references: [id])
+  presentComplaints       String
+  historyOfPresentIllness String?
+  familyHistory           String?
+  generalAdvice           String?
+  createdAt               DateTime @default(now())
+
+  @@index([patientId])
+}
+
+// Files attached with "Choose file" in any section. entityId = patient/bill id, or "" for a whole section.
+model Attachment {
+  id           String   @id @default(cuid())
+  section      String
+  entityId     String   @default("")
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  data         Bytes
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([section, entityId])
+}
+
+// Hospital price list: lab tests, ward, procedure and consultation charges.
+model RateItem {
+  id       String   @id @default(cuid())
+  category String // LAB | WARD | CONSULTATION | PROCEDURE
+  group    String?
+  name     String
+  price    Decimal  @db.Decimal(10, 2)
+  note     String?
+  active   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([category, name])
+}
+
+// Phone directory for everyone on the roster, including non-login staff.
+model StaffMember {
+  id          String   @id @default(cuid())
+  name        String
+  department  String // Doctors | Nursing | Reception | Housekeeping | Pharmacy
+  designation String?
+  phone       String
+  altPhone    String?
+  createdAt   DateTime @default(now())
+
+  @@unique([name, department])
+}

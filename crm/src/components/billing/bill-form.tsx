@@ -31,10 +31,13 @@ export function BillForm({
   services,
   initialPatient,
   defaultAppointmentId,
+  catalog = [],
 }: {
   services: Service[]
   initialPatient: { id: string; name: string; uhid: string; phone: string; insurances: Insurance[] } | null
   defaultAppointmentId?: string
+  /** rate card and pharmacy items that can be added as lines */
+  catalog?: { label: string; name: string; price: number }[]
 }) {
   const router = useRouter()
   const [patientId, setPatientId] = useState(initialPatient?.id ?? "")
@@ -67,6 +70,14 @@ export function BillForm({
 
   function removeItem(index: number) {
     setItems((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  function addFromCatalog(label: string) {
+    const entry = catalog.find((c) => c.label === label)
+    if (!entry) return false
+    const line = { description: entry.name, quantity: "1", unitPrice: String(entry.price), taxRatePercent: "0" }
+    setItems((prev) => [...prev.filter((i) => i.description.trim() || i.unitPrice), line])
+    return true
   }
 
   function applyService(id: string) {
@@ -209,6 +220,23 @@ export function BillForm({
       <Card>
         <CardHeader><CardTitle className="text-base">Line Items</CardTitle></CardHeader>
         <CardContent className="space-y-3">
+          {catalog.length > 0 && (
+            <>
+              <Input
+                list="bill-catalog"
+                aria-label="Add from rate card or pharmacy"
+                placeholder="Add from rate card / pharmacy: start typing…"
+                onChange={(e) => {
+                  if (addFromCatalog(e.target.value)) e.target.value = ""
+                }}
+              />
+              <datalist id="bill-catalog">
+                {catalog.map((c) => (
+                  <option key={c.label} value={c.label} />
+                ))}
+              </datalist>
+            </>
+          )}
           {items.map((item, index) => (
             <div key={index} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border p-3">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

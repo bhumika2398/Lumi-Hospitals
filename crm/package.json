@@ -11,7 +11,9 @@
     "db:local": "tsx prisma/local-db.ts",
     "sync:site": "node scripts/sync-from-site.mjs",
     "db:seed": "npm run sync:site && tsx prisma/seed.ts",
+    "db:seed:lumi": "tsx prisma/seed-lumi.ts",
     "db:seed:demo": "tsx prisma/seed-demo.ts",
+    "db:reset-data": "tsx prisma/reset-data.ts",
     "db:push": "prisma db push",
     "db:studio": "prisma studio"
   },

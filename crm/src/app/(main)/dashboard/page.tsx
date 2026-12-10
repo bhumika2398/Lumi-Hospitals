@@ -6,10 +6,6 @@ import {
   Users2,
   AlertTriangle,
   CheckSquare,
-  Smartphone,
-  Banknote,
-  Wallet,
-  Ticket,
   Plus,
   ListOrdered,
   Receipt,
@@ -29,11 +25,6 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { formatTime, formatRelative, formatCurrency, initials, patientDisplayName } from "@/lib/format"
 import { appointmentStatusColors, appointmentStatusLabels, appointmentTypeLabels } from "@/lib/labels"
-
-function greeting() {
-  const h = new Date().getHours()
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"
-}
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
@@ -55,24 +46,22 @@ export default async function DashboardPage() {
   ].filter((q) => canAccess(user, q.scope))
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4">
+      <div data-slot="card" className="hero flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
         <div>
+          <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+            {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {user.name}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {greeting()}, {user.name.split(" ")[0]}
-          </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {quick.map((q) => (
             <Link
               key={q.href}
               href={q.href}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-sm font-medium transition hover:bg-muted"
+              className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-sm font-medium transition hover:bg-muted"
             >
-              <q.icon className="h-3.5 w-3.5 text-primary" />
+              <q.icon className="h-3.5 w-3.5 text-muted-foreground" />
               {q.label}
             </Link>
           ))}
@@ -92,33 +81,31 @@ export default async function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <Ticket className="h-4 w-4 text-primary" /> {isDoctor ? "My token flow today" : "Token flow today"}
-            </CardTitle>
+            <CardTitle>{isDoctor ? "My token flow today" : "Token flow today"}</CardTitle>
             <Link href="/queue" className="text-sm text-primary hover:underline">
               Open queue
             </Link>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30">
+            <div className="tint tint-teal rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Now serving</p>
-              <p className="mt-1 font-mono text-xl font-bold text-emerald-700 dark:text-emerald-400">
+              <p className="mt-1 text-xl font-semibold tabular-nums text-primary">
                 {insights.tokens.serving.length ? insights.tokens.serving.map(who).join(", ") : "—"}
               </p>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/30">
+            <div className="tint tint-blue rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Next up</p>
-              <p className="mt-1 font-mono text-xl font-bold text-amber-700 dark:text-amber-400">
+              <p className="mt-1 text-xl font-semibold tabular-nums">
                 {insights.tokens.nextUp ? who(insights.tokens.nextUp) : "—"}
               </p>
             </div>
-            <div className="rounded-xl bg-muted/60 p-3">
+            <div className="tint tint-violet rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Tokens issued</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{insights.tokens.issued}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{insights.tokens.issued}</p>
             </div>
-            <div className="rounded-xl bg-muted/60 p-3">
+            <div className="tint tint-green rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Seen so far</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{insights.tokens.completed}</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{insights.tokens.completed}</p>
             </div>
           </CardContent>
         </Card>
@@ -132,21 +119,18 @@ export default async function DashboardPage() {
               </Link>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-3xl font-semibold tabular-nums">{formatCurrency(insights.collections.total)}</p>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-violet-50 p-2 dark:bg-violet-950/30">
-                  <Smartphone className="mx-auto h-4 w-4 text-violet-600" />
-                  <p className="mt-1 text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.upi)}</p>
+              <p className="text-2xl font-semibold tabular-nums">{formatCurrency(insights.collections.total)}</p>
+              <div className="grid grid-cols-3 divide-x rounded-lg border text-center">
+                <div className="p-2">
+                  <p className="text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.upi)}</p>
                   <p className="text-[11px] text-muted-foreground">UPI</p>
                 </div>
-                <div className="rounded-lg bg-emerald-50 p-2 dark:bg-emerald-950/30">
-                  <Banknote className="mx-auto h-4 w-4 text-emerald-600" />
-                  <p className="mt-1 text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.cash)}</p>
+                <div className="p-2">
+                  <p className="text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.cash)}</p>
                   <p className="text-[11px] text-muted-foreground">Cash</p>
                 </div>
-                <div className="rounded-lg bg-teal-50 p-2 dark:bg-teal-950/30">
-                  <Wallet className="mx-auto h-4 w-4 text-teal-600" />
-                  <p className="mt-1 text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.other)}</p>
+                <div className="p-2">
+                  <p className="text-sm font-semibold tabular-nums">{formatCurrency(insights.collections.other)}</p>
                   <p className="text-[11px] text-muted-foreground">Card & other</p>
                 </div>
               </div>
@@ -200,7 +184,7 @@ export default async function DashboardPage() {
               >
                 <div className="w-16 shrink-0 text-sm font-medium tabular-nums">{formatTime(apt.scheduledAt)}</div>
                 {apt.tokenNumber != null && (
-                  <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-primary">
+                  <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
                     {formatToken(apt.tokenNumber)}
                   </span>
                 )}
@@ -230,7 +214,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-1">
             {stats.followUpsDue.length === 0 && (
-              <p className="py-6 text-center text-sm text-muted-foreground">Nothing due. You&apos;re all caught up.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">No follow-ups due.</p>
             )}
             {stats.followUpsDue.map((f) => (
               <Link
@@ -259,7 +243,7 @@ export default async function DashboardPage() {
             <Link
               key={p.id}
               href={`/patients/${p.id}`}
-              className="flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted"
+              className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-muted"
             >
               <Avatar className="h-9 w-9">
                 <AvatarFallback className="text-xs">{initials(patientDisplayName(p))}</AvatarFallback>
