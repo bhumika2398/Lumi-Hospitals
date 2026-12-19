@@ -4,6 +4,7 @@ import { getPatientTimeline } from "@/actions/timeline"
 import { getPatientCrmData } from "@/actions/crm"
 import { getAllStaff, getCurrentUser, getDoctors } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { PatientHistoryButtons } from "@/components/patients/history-buttons"
 import { SectionBar } from "@/components/shared/section-bar"
 import { PatientLabTab } from "@/components/lab/patient-lab-tab"
 import { ConsultationSheets, NewPrescription } from "@/components/emr/patient-clinical-forms"
@@ -86,6 +87,7 @@ export default async function PatientProfilePage({
 
   return (
     <div className="space-y-6">
+      <PatientHistoryButtons patientId={id} />
       <PatientHeader patient={patient} allTags={allTags} />
 
       <Tabs defaultValue={tab ?? "overview"}>

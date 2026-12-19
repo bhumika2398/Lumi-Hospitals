@@ -1,6 +1,8 @@
 "use client"
 
 import Link from "next/link"
+import { Fragment } from "react"
+import { LabMenu } from "@/components/lab/lab-menu"
 import { LumiMark, LumiWordmark } from "@/components/brand/logo"
 import { usePathname } from "next/navigation"
 import {
@@ -37,7 +39,7 @@ import {
   ScanBarcode,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { canAccess, type Scope } from "@/lib/permissions"
+import { canAccess, isLabRole, type Scope } from "@/lib/permissions"
 
 interface NavItem {
   href: string
@@ -132,7 +134,7 @@ export function NavPanel({
     <>
       <div className="flex items-center gap-2 px-5 h-16 border-b shrink-0">
         <LumiMark className="h-9 w-9 shrink-0" />
-        <LumiWordmark subtitle={role === "ADMIN" ? "Admin CRM" : "Reception Desk"} />
+        <LumiWordmark subtitle={role === "ADMIN" ? "Admin CRM" : isLabRole(role) ? "Laboratory" : "Reception Desk"} />
       </div>
       <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 px-3 space-y-4">
         {visibleGroups.map((group) => (
@@ -149,8 +151,8 @@ export function NavPanel({
                 (!["/appointments", "/billing", "/inventory", "/finance/reports", "/reports"].includes(item.href) && item.href.length > 1 && pathname.startsWith(`${item.href}/`))
               const Icon = item.icon
               return (
+                <Fragment key={item.href}>
                 <Link
-                  key={item.href}
                   href={item.href}
                   onClick={onNavigate}
                   className={cn(
@@ -163,6 +165,8 @@ export function NavPanel({
                   <Icon className={cn("h-4 w-4 shrink-0", !isActive && "text-muted-foreground")} />
                   <span className="truncate">{item.label}</span>
                 </Link>
+                {item.href === "/lab" && pathname.startsWith("/lab") && <LabMenu onNavigate={onNavigate} />}
+                </Fragment>
               )
             })}
           </div>

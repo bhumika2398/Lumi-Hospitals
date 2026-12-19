@@ -377,3 +377,135 @@ main:has([data-hue]) [data-slot="card"]:not(.tint, .hero) {
 .dark main:has([data-hue]) [data-slot="card"]:not(.tint, .hero) {
   background-image: linear-gradient(180deg, oklch(0.38 0.06 var(--area, 250) / 35%), transparent 6rem);
 }
+
+/* ===== Laboratory design: a plain page, solid white panels, one table style ===== */
+.lab-ui,
+.lab-menu {
+  --muted-foreground: oklch(0.34 0.035 258);
+}
+.dark .lab-ui,
+.dark .lab-menu {
+  --muted-foreground: oklch(0.83 0.02 258);
+}
+main:has(.lab-ui) {
+  --lab-surface: #ffffff;
+  --lab-line: #dbe2ec;
+  --lab-head: #edf2fa;
+  --lab-band: #f8fafd;
+  background: #f1f4f9;
+}
+.dark main:has(.lab-ui) {
+  --lab-surface: #151d2e;
+  --lab-line: #2a3550;
+  --lab-head: #1d2840;
+  --lab-band: #182136;
+  background: #0e1424;
+}
+.lab-ui { font-weight: 500; }
+.lab-ui h1 { font-weight: 700; font-size: 1.35rem; }
+.lab-ui label { font-weight: 600; }
+.lab-ui input::placeholder,
+.lab-ui textarea::placeholder { color: var(--muted-foreground); font-weight: 400; }
+.lab-ui input:not([type="checkbox"]):not([type="radio"]),
+.lab-ui select,
+.lab-ui textarea { background-color: var(--lab-surface); border-color: var(--lab-line); }
+
+/* every panel is the same solid box */
+main:has(.lab-ui) .lab-ui [data-slot="card"] {
+  background: var(--lab-surface);
+  background-image: none;
+  border: 1px solid var(--lab-line);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+}
+.lab-head,
+.lab-toolbar {
+  background: var(--lab-surface);
+  border: 1px solid var(--lab-line);
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.75rem;
+}
+
+/* tables */
+.lab-ui table { font-size: 0.8125rem; line-height: 1.35; }
+.lab-ui table thead th {
+  background: var(--lab-head); /* solid: rows must not show through a pinned header */
+  color: var(--foreground);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.55rem 0.45rem;
+}
+.lab-ui table tbody tr { border-bottom: 1px solid var(--lab-line); }
+.lab-ui table tbody tr:nth-child(even) { background: var(--lab-band); }
+.lab-ui table tbody tr:hover { background: var(--lab-head); }
+.lab-ui table td { vertical-align: top; padding: 0.55rem 0.45rem; }
+.lab-ui table td.font-mono,
+.lab-ui table td .font-mono,
+.lab-ui table .nowrap { white-space: nowrap; }
+/* long lists scroll inside their own box so the column names stay in view */
+@media screen {
+  .lab-ui div:has(> table > tbody > tr:nth-child(13)) { max-height: 70vh; overflow: auto; }
+  .lab-ui div:has(> table > tbody > tr:nth-child(13)) thead th { position: sticky; top: 0; z-index: 3; }
+}
+
+/* lists of tests as tags */
+.lab-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; min-width: 7rem; max-width: 30rem; }
+.lab-chips > li {
+  border: 1px solid var(--lab-line, #dbe2ec);
+  background: var(--lab-surface, #fff);
+  border-radius: 0.375rem;
+  padding: 0.1rem 0.4rem;
+}
+.lab-chip-note { display: block; font-size: 0.68rem; color: var(--muted-foreground); }
+
+main:has([data-lab-signin]) [data-hue]:has(> .tint) { display: none; }
+main:has([data-lab-home]) [data-hue]:has(> .tint) { display: none; }
+
+/* a table with no room becomes one labelled block per row (set by FitTables), never a sideways scroll */
+.lab-ui table[data-stack],
+.lab-ui table[data-stack] tbody,
+.lab-ui table[data-stack] tfoot { display: block; width: 100%; }
+.lab-ui table[data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lab-ui table[data-stack] tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.6rem 1rem;
+  border: 1px solid var(--lab-line);
+  border-radius: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.6rem;
+}
+.lab-ui table[data-stack] td { display: block; width: auto; max-width: none; padding: 0; text-align: left; white-space: normal; min-width: 0; }
+.lab-ui table[data-stack] td:empty { display: none; }
+.lab-ui table[data-stack] td[data-label]:not([data-label=""])::before {
+  content: attr(data-label);
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted-foreground);
+}
+.lab-ui table[data-stack] .lab-chips { min-width: 0; }
+
+/* amounts stay on one line; the test list gets the room it needs */
+.lab-ui table td.text-right.tabular-nums { white-space: nowrap; }
+.lab-ui table:not([data-stack]) td:has(> .lab-chips) { width: 24%; }
+.lab-ui table:not([data-stack]) td:has(.lab-chips) .lab-chips { min-width: 8.5rem; }
+/* the CRM's attach-a-report bar on Lab Reports, in the same white as the panels around it */
+main:has(.lab-ui) [data-hue] > .tint { background: var(--lab-surface, #fff); border: 1px solid var(--lab-line, #dbe2ec); }
+
+/* dashboard cards */
+.lab-kpi {
+  display: flex; gap: 0.75rem; align-items: flex-start; height: 100%;
+  background: var(--lab-surface, #fff);
+  border: 1px solid var(--lab-line, #dbe2ec);
+  border-top: 4px solid;
+  border-radius: 0.75rem;
+  padding: 0.85rem 0.9rem;
+}
+.lab-kpi-icon { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; flex: none; }
+.lab-section {
+  background: var(--lab-surface, #fff);
+  border: 1px solid var(--lab-line, #dbe2ec);
+  border-radius: 0.75rem;
+  min-width: 0;
+}
+

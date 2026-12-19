@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { getCurrentUser, requireRole } from "@/lib/auth"
+import { getCurrentUser, requireRole, denyLabRoles } from "@/lib/auth"
 import { generateBillNumber } from "@/lib/sequence"
 import { toPlain } from "@/lib/serialize"
 import { logAudit } from "@/lib/audit"
@@ -21,6 +21,7 @@ function computeBillTotals(items: BillItemInput[], discountAmount: number) {
 }
 
 export async function createBill(input: CreateBillInput) {
+  await denyLabRoles()
   const data = createBillSchema.parse(input)
   const user = await getCurrentUser()
   const { lineItems, totalAmount, taxAmount, netAmount } = computeBillTotals(data.items, data.discountAmount)
@@ -129,6 +130,7 @@ export async function cancelBill(id: string, patientId: string, reason?: string)
 }
 
 export async function getBill(id: string) {
+  await denyLabRoles()
   const bill = await prisma.bill.findUnique({
     where: { id },
     include: {
@@ -152,6 +154,7 @@ export async function getBills(params: {
   page?: number
   pageSize?: number
 }) {
+  await denyLabRoles()
   const { patientId, status, page = 1, pageSize = 20 } = params
   const where: Record<string, unknown> = {}
   if (patientId) where.patientId = patientId
@@ -212,6 +215,7 @@ export async function getCollectionSummary(range: CollectionRange = "today") {
 
 /** Every payment received (newest first), with patient and bill, for the Transactions table. */
 export async function getTransactions(range: CollectionRange = "today", method?: string) {
+  await denyLabRoles()
   await getCurrentUser()
   const from = new Date()
   from.setHours(0, 0, 0, 0)

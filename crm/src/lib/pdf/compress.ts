@@ -17,6 +17,17 @@ export const DROP_IMAGES_LEVEL = IMAGE_LEVELS.length
 export async function loadImageBytes(src: string | Uint8Array | null | undefined): Promise<Uint8Array | null> {
   if (!src) return null
   if (typeof src !== "string") return src
+  // files saved by the upload action: on this computer, or in storage
+  if (src.startsWith("/uploads/")) {
+    const { readFile } = await import("node:fs/promises")
+    const { join, basename } = await import("node:path")
+    return readFile(join(process.cwd(), "public", "uploads", basename(src))).then((b) => new Uint8Array(b), () => null)
+  }
+  if (src.startsWith("/api/files/")) {
+    const { supabase, STORAGE_BUCKET } = await import("@/lib/supabase")
+    const file = await supabase?.storage.from(STORAGE_BUCKET).download(src.slice("/api/files/".length))
+    return file?.data ? new Uint8Array(await file.data.arrayBuffer()) : null
+  }
   const m = /^data:[^;,]+(;base64)?,([\s\S]*)$/.exec(src)
   if (m) return m[1] ? new Uint8Array(Buffer.from(m[2], "base64")) : new Uint8Array(Buffer.from(decodeURIComponent(m[2])))
   if (/^https?:\/\//.test(src)) {

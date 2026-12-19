@@ -223,14 +223,17 @@ export class LetterheadDoc {
   readonly pdf: PDFDocument
   fonts!: Fonts
   pages: PDFPage[] = []
+  /** leave header and footer blank, for pre-printed stationery */
+  private plain = false
 
   private constructor(pdf: PDFDocument) {
     this.pdf = pdf
   }
 
-  static async create(meta?: { title?: string }): Promise<LetterheadDoc> {
+  static async create(meta?: { title?: string; plain?: boolean }): Promise<LetterheadDoc> {
     const pdf = await PDFDocument.create()
     const d = new LetterheadDoc(pdf)
+    d.plain = !!meta?.plain
     d.fonts = {
       regular: await pdf.embedFont(StandardFonts.Helvetica),
       bold: await pdf.embedFont(StandardFonts.HelveticaBold),
@@ -246,7 +249,7 @@ export class LetterheadDoc {
   /** Adds an A4 page with the letterhead already drawn; returns the usable body rectangle. */
   addPage(): { page: PDFPage; body: BodyRect } {
     const page = this.pdf.addPage([PAGE_W, PAGE_H])
-    drawFrame(page, this.fonts)
+    if (!this.plain) drawFrame(page, this.fonts)
     this.pages.push(page)
     return { page, body: BODY }
   }

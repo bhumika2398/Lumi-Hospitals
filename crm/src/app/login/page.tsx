@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 import { LumiMark } from "@/components/brand/logo"
+import { isLabRole } from "@/lib/permissions"
 import { getCurrentUserOrNull } from "@/lib/auth"
 import { LoginForm } from "@/components/auth/login-form"
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic"
 
 export default async function LoginPage() {
   const user = await getCurrentUserOrNull()
-  if (user) redirect("/dashboard")
+  if (user) redirect(isLabRole(user.role) ? "/lab" : "/dashboard")
 
   return (
     <div className="flex min-h-screen items-center justify-center px-4">

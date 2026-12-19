@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { verifyPassword, createSession, destroySession, getCurrentUser, hashPassword } from "@/lib/auth"
+import { isLabRole } from "@/lib/permissions"
 import { logAudit } from "@/lib/audit"
 import { loginSchema, type LoginInput } from "@/lib/validations/auth"
 
 // Returns errors instead of throwing: production builds replace thrown messages with "React error #441".
-export async function login(input: LoginInput): Promise<{ error?: string }> {
+export async function login(input: LoginInput): Promise<{ error?: string; home?: string }> {
   const parsed = loginSchema.safeParse(input)
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   const data = parsed.data
@@ -19,7 +20,7 @@ export async function login(input: LoginInput): Promise<{ error?: string }> {
   }
 
   await createSession(user.id)
-  return {}
+  return { home: isLabRole(user.role) ? "/lab" : "/dashboard" }
 }
 
 export async function changePassword(current: string, next: string): Promise<{ error?: string }> {

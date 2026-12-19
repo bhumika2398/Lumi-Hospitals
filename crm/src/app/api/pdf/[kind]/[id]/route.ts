@@ -3,6 +3,8 @@ import { getCurrentUserOrNull } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import type { PdfKind } from "@/lib/pdf/documents"
 import { build, PDF_KINDS } from "@/lib/pdf/build"
+import { getLabUserOrNull } from "@/lib/lab/session"
+import { isLabRole } from "@/lib/permissions"
 import { storePdf } from "@/lib/pdf/store"
 import type { StaffRole } from "@/generated/prisma/client"
 
@@ -14,8 +16,8 @@ export const dynamic = "force-dynamic"
 const ALLOWED: Record<PdfKind, StaffRole[]> = {
   prescription: ["ADMIN", "DOCTOR"],
   certificate: ["ADMIN", "DOCTOR"],
-  report: ["ADMIN", "DOCTOR", "RECEPTIONIST"], // reception: lab reports only, checked below
-  bill: ["ADMIN", "BILLING", "RECEPTIONIST"],
+  report: ["ADMIN", "DOCTOR", "RECEPTIONIST", "LAB_HEAD", "LAB_TECHNICIAN"], // reception: lab reports only, checked below
+  bill: ["ADMIN", "BILLING", "RECEPTIONIST", "LAB_HEAD", "LAB_TECHNICIAN"],
   receipt: ["ADMIN", "BILLING", "RECEPTIONIST"],
   refund: ["ADMIN", "BILLING"],
   sheet: ["ADMIN", "DOCTOR"],
@@ -23,10 +25,14 @@ const ALLOWED: Record<PdfKind, StaffRole[]> = {
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/
 
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
-  const user = await getCurrentUserOrNull()
-  if (!user) return new NextResponse("Unauthorized", { status: 401 })
+  const crmUser = await getCurrentUserOrNull()
+  if (!crmUser) return new NextResponse("Unauthorized", { status: 401 })
 
   const { kind, id } = await params
+  // Invoices and reports opened from inside the Laboratory are checked against the lab portal sign-in.
+  const labUser = kind === "bill" || kind === "report" ? await getLabUserOrNull() : null
+  const isLabDocument = !!labUser && !!(await prisma.labOrder.findFirst({ where: kind === "bill" ? { billId: id } : { tests: { some: { reportId: id } } }, select: { id: true } }))
+  const user = labUser && isLabDocument ? labUser : crmUser
   if (!PDF_KINDS.includes(kind as PdfKind) || !ID_RE.test(id)) return new NextResponse("Not found", { status: 404 })
   if (!ALLOWED[kind as PdfKind].includes(user.role)) return new NextResponse("Forbidden", { status: 403 })
 
@@ -62,6 +68,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   const labReport = kind === "report" && built.category === "LAB_REPORT"
   if (user.role === "DOCTOR" && built.doctorId !== user.id && !labReport) return new NextResponse("Forbidden", { status: 403 })
   if (user.role === "RECEPTIONIST" && kind === "report" && !labReport) return new NextResponse("Forbidden", { status: 403 })
+
+  // Lab logins: lab reports, and bills raised by the laboratory, nothing else.
+  if (isLabRole(user.role)) {
+    const allowed = kind === "bill" ? !!(await prisma.labOrder.findUnique({ where: { billId: id }, select: { id: true } })) : labReport
+    if (!allowed) return new NextResponse("Forbidden", { status: 403 })
+  }
 
   const { bytes } = built.result
   await storePdf({ kind: kind as PdfKind, id, patientId: built.patientId, bytes, title: built.title, fileName: built.filename, category: built.category, uploadedById: user.id })

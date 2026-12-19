@@ -29,7 +29,7 @@ export function LoginForm() {
           setError(res.error)
           return
         }
-        router.push("/dashboard")
+        router.push(res.home ?? "/dashboard")
         router.refresh()
       } catch {
         setError("Could not sign in. Check that the server and database are running.")

@@ -9,7 +9,7 @@ import { logAudit } from "@/lib/audit"
 import { ALL_SCOPES } from "@/lib/permissions"
 import type { Prisma } from "@/generated/prisma/client"
 
-const ROLES = ["ADMIN", "DOCTOR", "RECEPTIONIST", "BILLING"] as const
+const ROLES = ["ADMIN", "DOCTOR", "RECEPTIONIST", "BILLING", "LAB_HEAD", "LAB_TECHNICIAN"] as const
 
 const baseFields = {
   name: z.string().trim().min(2, "Name is required").max(100),

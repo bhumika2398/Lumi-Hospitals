@@ -129,7 +129,7 @@ export function LabReportForm({
             }}
           >
             <option value={CUSTOM}>+ New report (not in this list)</option>
-            {LAB_PANELS.map((p) => (
+            {LAB_PANELS.filter((p) => !p.narrative).map((p) => (
               <option key={p.key} value={p.key}>
                 {p.title}
               </option>
@@ -142,7 +142,7 @@ export function LabReportForm({
         </div>
         <div className="space-y-1.5">
         <Label>Reference values for</Label>
-        <div className="grid h-8 grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup">
+        <div className="grid min-h-8 grid-cols-3 gap-1 rounded-lg border p-0.5" role="radiogroup">
           {(Object.keys(GROUP_LABEL) as SampleGroup[]).map((g) => (
             <button
               key={g}

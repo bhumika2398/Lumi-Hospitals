@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { prisma } from "@/lib/prisma"
-import { getCurrentUser, getDoctors } from "@/lib/auth"
+import { getDoctors } from "@/lib/auth"
+import { getLabUser } from "@/lib/lab/session"
+import { LabHome } from "@/components/lab/lab-home"
 import { AddLabReport } from "@/components/lab/add-lab-report"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -8,9 +10,11 @@ import { Button } from "@/components/ui/button"
 import { PdfRowActions } from "@/components/shared/pdf-row-actions"
 import { calculateAge, formatDate, patientDisplayName } from "@/lib/format"
 
-export default async function LabPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await getCurrentUser()
-  const q = ((await searchParams).q ?? "").trim()
+export default async function LabPage({ searchParams }: { searchParams: Promise<{ q?: string; view?: string }> }) {
+  const user = await getLabUser()
+  const sp = await searchParams
+  const q = (sp.q ?? "").trim()
+  if (!q && sp.view !== "reports") return <LabHome head={user.role === "LAB_HEAD"} />
   const [everyone, doctors, patients, reports] = await Promise.all([
     prisma.patient.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
     getDoctors(),
@@ -53,7 +57,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
                 <span>
                   {patientDisplayName(p)} <span className="font-mono text-xs text-muted-foreground">{p.uhid}</span>
                 </span>
-                <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/patients/${p.id}?tab=reports`}>Open reports</Link>} />
+                <Button size="sm" variant="outline" nativeButton={false} render={<Link href={`/lab/patient/${p.id}`}>Open reports</Link>} />
               </li>
             ))}
           </ul>
@@ -70,7 +74,7 @@ export default async function LabPage({ searchParams }: { searchParams: Promise<
             {reports.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span>
-                  <Link href={`/patients/${r.patientId}?tab=reports`} className="font-medium hover:underline">
+                  <Link href={`/lab/patient/${r.patientId}`} className="font-medium hover:underline">
                     {patientDisplayName(r.patient)}
                   </Link>
                   <span className="block text-xs text-muted-foreground">

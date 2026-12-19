@@ -11,8 +11,9 @@ export async function findPatientByUhid(code: string) {
   const uhid = String(code).trim().toUpperCase()
   if (!uhid) return null
 
-  const patient = await prisma.patient.findUnique({
-    where: { uhid },
+  // the patient barcode carries the UHID; a sample tube barcode carries the sample ID
+  const patient = await prisma.patient.findFirst({
+    where: { OR: [{ uhid }, { labOrders: { some: { tests: { some: { sampleId: uhid } } } } }] },
     select: { id: true, uhid: true, firstName: true, lastName: true, dob: true, gender: true, phone: true },
   })
   if (!patient) return null

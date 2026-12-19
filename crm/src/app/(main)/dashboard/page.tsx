@@ -15,7 +15,8 @@ import { getDashboardStats, getRecentPatients, getDashboardInsights } from "@/ac
 import { getTodayTokens } from "@/actions/appointments"
 import { TokenRegister } from "@/components/appointments/token-register"
 import { getCurrentUser } from "@/lib/auth"
-import { canAccess } from "@/lib/permissions"
+import { canAccess, isLabRole } from "@/lib/permissions"
+import { redirect } from "next/navigation"
 import { formatToken } from "@/lib/tokens"
 import { StatCard } from "@/components/dashboard/stat-card"
 import { LiveRefresh } from "@/components/dashboard/live-refresh"
@@ -28,6 +29,7 @@ import { appointmentStatusColors, appointmentStatusLabels, appointmentTypeLabels
 
 export default async function DashboardPage() {
   const user = await getCurrentUser()
+  if (isLabRole(user.role)) redirect("/lab")
   const isDoctor = user.role === "DOCTOR"
   const [stats, recentPatients, insights, myTokens] = await Promise.all([
     getDashboardStats(),

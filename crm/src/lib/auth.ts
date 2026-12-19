@@ -47,6 +47,9 @@ export async function destroySession() {
     await prisma.session.delete({ where: { id: sessionId } }).catch(() => {})
   }
   cookieStore.delete(SESSION_COOKIE)
+  const labId = cookieStore.get("lumi_lab_session")?.value
+  if (labId) await prisma.session.delete({ where: { id: labId } }).catch(() => {})
+  cookieStore.delete("lumi_lab_session")
 }
 
 /** Reads the session cookie and returns the signed-in user, or null. Cached per-request. */
@@ -79,6 +82,15 @@ export async function requireRole(...roles: StaffRole[]) {
   const user = await getCurrentUser()
   if (!roles.includes(user.role)) {
     throw new Error("Forbidden: your role does not have access to this action")
+  }
+  return user
+}
+
+/** Laboratory logins only work inside the Laboratory section. */
+export async function denyLabRoles() {
+  const user = await getCurrentUser()
+  if (user.role === "LAB_HEAD" || user.role === "LAB_TECHNICIAN") {
+    throw new Error("Forbidden: laboratory accounts cannot access this")
   }
   return user
 }

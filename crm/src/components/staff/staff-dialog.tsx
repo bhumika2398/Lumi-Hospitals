@@ -17,6 +17,8 @@ export const ROLE_OPTIONS = [
   { value: "DOCTOR", label: "Doctor" },
   { value: "RECEPTIONIST", label: "Receptionist" },
   { value: "BILLING", label: "Billing" },
+  { value: "LAB_HEAD", label: "Lab head" },
+  { value: "LAB_TECHNICIAN", label: "Lab technician" },
 ] as const
 
 export function CopyBox({ value, label }: { value: string; label: string }) {
@@ -101,7 +103,7 @@ export function StaffDialog({ staff, currentUserId, open: openProp, onOpenChange
     const common = {
       name,
       phone: phone || null,
-      role: role as "ADMIN" | "DOCTOR" | "RECEPTIONIST" | "BILLING",
+      role: role as (typeof ROLE_OPTIONS)[number]["value"],
       specialization: role === "DOCTOR" ? specialization || null : null,
       consultationFee: role === "DOCTOR" && fee !== "" ? Number(fee) : null,
       permissions: useDefaults || role === "ADMIN" ? [] : scopes,

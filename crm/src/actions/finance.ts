@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { startOfDay, endOfDay, subDays, differenceInCalendarDays, format } from "date-fns"
 import { prisma } from "@/lib/prisma"
-import { requireRole } from "@/lib/auth"
+import { requireRole, denyLabRoles } from "@/lib/auth"
 import { toPlain } from "@/lib/serialize"
 import { expenseSchema, type ExpenseInput } from "@/lib/validations/billing"
 
@@ -47,6 +47,7 @@ export async function getExpenses(params: { category?: string; from?: Date; to?:
 // ── Outstanding dues ────────────────────────────────────────────────────
 
 export async function getOutstandingDues() {
+  await denyLabRoles()
   const bills = await prisma.bill.findMany({
     where: { balanceDue: { gt: 0 }, status: { in: ["PENDING", "PARTIALLY_PAID"] } },
     include: { patient: true, service: true },
@@ -71,6 +72,7 @@ export async function getOutstandingDues() {
 // ── Revenue dashboard ───────────────────────────────────────────────────
 
 export async function getRevenueDashboard() {
+  await denyLabRoles()
   const now = new Date()
   const monthStart = startOfDay(subDays(now, 29))
 
@@ -155,6 +157,7 @@ export async function getRevenueDashboard() {
 // ── Financial report ────────────────────────────────────────────────────
 
 export async function getFinancialReport(from: Date, to: Date) {
+  await denyLabRoles()
   const [bills, rawPayments, refunds, expenses] = await Promise.all([
     prisma.bill.findMany({
       where: { issuedAt: { gte: from, lte: to }, status: { not: "CANCELLED" } },

@@ -382,7 +382,7 @@ export interface BillData {
 export async function buildBillPdf(d: BillData): Promise<Uint8Array> {
   const fl = await startDoc(`Invoice ${d.billNumber}`)
   fl.title("INVOICE", [d.billNumber, `Date: ${fmtDate(d.issuedAt)}`, `Status: ${BILL_STATUS[d.status] ?? d.status}`])
-  fl.infoBox([...patientPairs(d.patient, d.issuedAt, "Bill date"), ["Doctor", d.patient.consultant], ["Address", d.patient.address], ["Service", d.service], ["Insurance", d.insurance]])
+  fl.infoBox([...patientPairs(d.patient, d.issuedAt, "Bill date"), ["Bill time", new Date(d.issuedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })], ["Doctor", d.patient.consultant], ["Address", d.patient.address], ["Service", d.service], ["Insurance", d.insurance]])
   fl.heading("Items")
   fl.table(
     [

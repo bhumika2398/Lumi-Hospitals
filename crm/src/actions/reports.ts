@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { getCurrentUser, requireRole } from "@/lib/auth"
+import { getCurrentUser, requireRole, denyLabRoles } from "@/lib/auth"
 import { serializeDecimal } from "@/lib/serialize"
 import {
   clinicalReportSchema,
@@ -17,6 +17,7 @@ export async function createClinicalReport(
   labResults: LabResultItemInput[] = [],
   encounterId?: string
 ) {
+  await denyLabRoles()
   const data = clinicalReportSchema.parse(input)
   const items = labResults.map((r) => labResultItemSchema.parse(r))
   const user = await getCurrentUser()

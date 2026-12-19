@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { UhidBarcode, printLabel } from "@/components/patients/uhid-barcode"
+import { PatientHistoryButtons } from "@/components/patients/history-buttons"
 import { findPatientByUhid } from "@/actions/scan"
 
 type Patient = Awaited<ReturnType<typeof findPatientByUhid>>
@@ -44,7 +45,7 @@ export function ScanClient({ initialCode, initialPatient }: { initialCode: strin
     <div className="mx-auto max-w-2xl space-y-4">
       <div>
         <h1 className="text-xl font-semibold">Scan UHID</h1>
-        <p className="text-sm text-muted-foreground">Scan a patient barcode, or type the UHID and press Enter.</p>
+        <p className="text-sm text-muted-foreground">Scan a patient or sample barcode, or type the UHID or sample ID and press Enter.</p>
       </div>
 
       <form onSubmit={handleScan} className="relative">
@@ -80,6 +81,8 @@ export function ScanClient({ initialCode, initialPatient }: { initialCode: strin
               {patient.gender ? ` · ${patient.gender}` : ""} · {patient.phone}
             </p>
           </div>
+
+          <PatientHistoryButtons patientId={patient.id} />
 
           <UhidBarcode patientId={patient.id} uhid={patient.uhid} />
 

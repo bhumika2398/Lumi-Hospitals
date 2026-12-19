@@ -45,3 +45,6 @@ yarn-error.log*
 
 # generated PDFs (local fallback storage)
 /storage/
+
+# laboratory demo records copied from real reports: keep on this computer only
+/prisma/seed-lab-demo.ts

@@ -11,6 +11,7 @@ export const SCOPES = [
   { key: "communications", label: "Communications", group: "Care" },
   { key: "inventory", label: "Pharmacy & stock", group: "Care" },
   { key: "lab", label: "Laboratory", group: "Clinical" },
+  { key: "lab-finance", label: "Laboratory finance", group: "Finance" },
   { key: "rate-card", label: "Rate card", group: "Finance" },
   { key: "directory", label: "Staff directory", group: "Other" },
   { key: "clinical", label: "Clinical (availability, templates, signature)", group: "Clinical" },
@@ -31,6 +32,8 @@ export const ALL_SCOPES: Scope[] = SCOPES.map((s) => s.key)
 
 export const ROLE_DEFAULTS: Record<string, Scope[]> = {
   ADMIN: ALL_SCOPES,
+  LAB_HEAD: ["lab", "lab-finance"],
+  LAB_TECHNICIAN: ["lab"],
   DOCTOR: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "follow-ups", "clinical", "calendar", "schedule"],
   RECEPTIONIST: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "waiting-list", "follow-ups", "communications", "calendar", "schedule"],
   BILLING: ["rate-card", "directory", "dashboard", "patients", "billing", "finance", "services", "reports", "inventory"],
@@ -41,6 +44,8 @@ export function scopesFor(user: { role: string; permissions?: string[] | null })
   const custom = (user.permissions ?? []).filter((p): p is Scope => (ALL_SCOPES as string[]).includes(p))
   return custom.length ? custom : ROLE_DEFAULTS[user.role] ?? ["dashboard"]
 }
+
+export const isLabRole = (role: string) => role === "LAB_HEAD" || role === "LAB_TECHNICIAN"
 
 export function canAccess(user: { role: string; permissions?: string[] | null }, scope: Scope) {
   return scopesFor(user).includes(scope)

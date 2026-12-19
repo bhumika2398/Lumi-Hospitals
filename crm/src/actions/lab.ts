@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { getCurrentUser } from "@/lib/auth"
 import { canAccess } from "@/lib/permissions"
 import { generateLabNumber } from "@/lib/sequence"
+import { queueForReview } from "@/lib/lab/queue"
 import { panelByKey, refFor, flagFor, GROUP_LABEL, type SampleGroup } from "@/lib/lab/templates"
 
 export async function createLabReport(input: {
@@ -44,8 +45,8 @@ export async function createLabReport(input: {
     ? await prisma.user.findFirst({ where: { id: input.doctorId, role: "DOCTOR", active: true }, select: { id: true } })
     : null
 
-  const report = await prisma.$transaction(async (tx) =>
-    tx.clinicalReport.create({
+  const report = await prisma.$transaction(async (tx) => {
+    const saved = await tx.clinicalReport.create({
       data: {
         patientId: input.patientId,
         doctorId: referrer?.id ?? (user.role === "DOCTOR" ? user.id : null),
@@ -59,8 +60,10 @@ export async function createLabReport(input: {
         reportDate: input.reportDate ? new Date(input.reportDate) : new Date(),
         labResults: { create: items },
       },
-    }),
-  )
+    })
+    await queueForReview(tx, { reportId: saved.id, patientId: input.patientId, panelKey: panel.key, title: panel.title, byName: user.name, referrerId: referrer?.id })
+    return saved
+  })
 
   revalidatePath(`/patients/${input.patientId}`)
   revalidatePath("/lab")

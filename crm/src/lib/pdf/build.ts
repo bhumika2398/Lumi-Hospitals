@@ -2,6 +2,7 @@ import "server-only"
 import { differenceInYears } from "date-fns"
 import { prisma } from "@/lib/prisma"
 import { generatePdf, type PatientInfo, type PdfKind } from "@/lib/pdf/documents"
+import { buildLabReports } from "@/lib/pdf/lab-report"
 import { loadImageBytes } from "@/lib/pdf/compress"
 
 export const PDF_KINDS: PdfKind[] = ["prescription", "bill", "receipt", "certificate", "report", "refund", "sheet"]
@@ -153,6 +154,13 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
       return { patientId: c.patientId, doctorId: c.doctorId, filename: `Certificate-${c.patient.uhid}`, title: `Certificate - ${c.title}`, category: "OTHER", result }
     }
     case "report": {
+      // Reports in the laboratory workflow use the lab format, so an unsigned one is always marked as such.
+      const labTest = await prisma.labTest.findUnique({ where: { reportId: id }, include: { order: true } })
+      if (labTest) {
+        const bytes = await buildLabReports([labTest.id], { letterhead: true })
+        if (!bytes) return null
+        return { patientId: labTest.order.patientId, doctorId: null, filename: `Report-${labTest.sampleId}`, title: `Report - ${labTest.name}`, category: "LAB_REPORT", result: { bytes } as Built["result"] }
+      }
       const r = await prisma.clinicalReport.findUnique({ where: { id }, include: { patient: true, doctor: true, labResults: true } })
       if (!r) return null
       const result = await generatePdf("report", {

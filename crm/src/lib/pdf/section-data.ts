@@ -251,9 +251,9 @@ async function patientBlocks(key: SectionKey, id: string) {
       return { patient, blocks: rx.map((r) => table("Medicine:34|Dose:16|Frequency:18|Duration:14|Instructions:18", r.items.map((i) => [i.medicineName, i.dosage ?? "-", i.frequency ?? "-", i.duration ?? "-", i.instructions ?? "-"]), `${day(r.issuedAt)} - Dr. ${r.doctor.name}`)) }
     }
     case "patient-reports": {
-      const reps = await prisma.clinicalReport.findMany({ where, include: { labResults: true, doctor: true }, orderBy: { reportDate: "desc" } })
+      const reps = await prisma.clinicalReport.findMany({ where, include: { labResults: true, doctor: true, labTest: true }, orderBy: { reportDate: "desc" } })
       const blocks = reps.flatMap((r): ListBlock[] => [
-        { heading: `${r.title} - ${day(r.reportDate)}`, pairs: [["Doctor", r.doctor?.name ?? "Self"], ["Lab no.", r.labNo]] },
+        { heading: `${r.title} - ${day(r.reportDate)}${r.labTest && !["SIGNED", "DISPATCHED"].includes(r.labTest.stage) ? " - PRELIMINARY, NOT SIGNED" : ""}`, pairs: [["Doctor", r.doctor?.name ?? "Self"], ["Lab no.", r.labNo]] },
         ...(r.labResults.length ? [table("Test:40|Result:20|Unit:18|Reference:22", r.labResults.map((l) => [l.testName, l.value, l.unit ?? "", l.referenceRange ?? ""]))] : []),
         ...(r.findings ? [{ heading: "Findings", text: r.findings }] : []),
         ...(r.impression ? [{ heading: "Impression", text: r.impression }] : []),

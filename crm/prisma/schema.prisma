@@ -27,6 +27,8 @@ enum StaffRole {
   DOCTOR
   RECEPTIONIST
   BILLING
+  LAB_HEAD
+  LAB_TECHNICIAN
 }
 
 model User {
@@ -201,6 +203,7 @@ model Patient {
   @@index([registrationStatus])
   @@index([firstName, lastName])
   storedPdfs     StoredPdf[]
+  labOrders      LabOrder[]
   clinicalSheets ClinicalSheet[]
 }
 
@@ -1123,6 +1126,7 @@ model ClinicalReport {
   createdAt     DateTime             @default(now())
 
   labResults LabResultItem[]
+  labTest    LabTest?
 
   @@index([patientId])
   @@index([type])
@@ -1144,6 +1148,7 @@ model LabResultItem {
   unit           String?
   referenceRange String?
   flag           ResultFlag     @default(NORMAL)
+  highlight      Boolean        @default(false)
 
   @@index([reportId])
 }
@@ -1436,4 +1441,100 @@ model StaffMember {
   createdAt   DateTime @default(now())
 
   @@unique([name, department])
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+
+model LabOrder {
+  id               String    @id @default(cuid())
+  orderNo          String    @unique
+  patientId        String
+  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  billId           String?   @unique
+  designation      String?
+  patientType      String    @default("OPD") // OPD | IPD | ICU
+  organisation     String    @default("DIRECT")
+  referrer         String    @default("SELF")
+  consultingDoctor String?
+  emergency        Boolean   @default(false)
+  sampleCollectAt  DateTime?
+  comment          String?
+  createdByName    String
+  collectionType   String    @default("WALKIN") // WALKIN | HOME | B2B | APPOINTMENT
+  branch           String    @default("Lumi Main Lab")
+  mrn              String?
+  nationalId       String?
+  phoneBelongsTo   String    @default("PATIENT")
+  whatsapp         Boolean   @default(true)
+  medicalHistory   Json?
+  additionalAmount Decimal   @db.Decimal(10, 2) @default(0)
+  createdAt        DateTime  @default(now())
+
+  tests LabTest[]
+
+  @@index([patientId])
+}
+
+model LabTest {
+  id           String          @id @default(cuid())
+  orderId      String
+  order        LabOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reportId     String?         @unique
+  report       ClinicalReport? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  panelKey     String
+  name         String
+  department   String
+  sampleType   String
+  sampleId     String
+  price        Decimal         @db.Decimal(10, 2) @default(0)
+  stage        String          @default("BOOKED") // see src/lib/lab/workflow.ts
+  critical     Boolean         @default(false)
+  rerun        String? // REQUESTED | DONE
+  outsourced   Boolean         @default(false)
+  outsourcedTo String?
+  instrument   String?
+  assignedTo   String?
+  preliminaryAt DateTime?
+  submittedAt  DateTime?
+  rejectReason String?
+  collectedAt  DateTime?
+  receivedAt   DateTime?
+  completedAt  DateTime?
+  reportedBy   String?
+  signedAt     DateTime?
+  signedById   String?
+  signedByName String?
+  dispatchedAt DateTime?
+  printedAt    DateTime?
+  createdAt    DateTime        @default(now())
+
+  events LabEvent[]
+
+  @@index([orderId])
+  @@index([stage])
+  @@index([sampleId])
+}
+
+model LabEvent {
+  id     String   @id @default(cuid())
+  testId String
+  test   LabTest  @relation(fields: [testId], references: [id], onDelete: Cascade)
+  action String
+  detail String?
+  byName String
+  at     DateTime @default(now())
+
+  @@index([testId])
+}
+
+// Every other laboratory register (appointments, referrals, QC, instruments, expenses...): see src/lib/lab/modules.ts
+model LabRecord {
+  id        String   @id @default(cuid())
+  kind      String
+  data      Json
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind])
 }
