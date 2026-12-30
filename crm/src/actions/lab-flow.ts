@@ -7,10 +7,11 @@ import { getLabUserOrNull } from "@/lib/lab/session"
 import { logAudit } from "@/lib/audit"
 import { generateBillNumber, generateLabNumber, generateReceiptNumber } from "@/lib/sequence"
 import { calculateAge } from "@/lib/format"
-import { defaultGroup, flagFor, panelByKey, refFor, GROUP_LABEL, type SampleGroup } from "@/lib/lab/templates"
+import { defaultGroup, differentialError, flagFor, panelByKey, refFor, GROUP_LABEL, type SampleGroup } from "@/lib/lab/templates"
+import { criticalFor } from "@/lib/lab/critical"
 import { isLabHead, sampleTypeFor, SIGNED_WITH_PASSKEY } from "@/lib/lab/workflow"
 import { nextOrderNo, nextSampleId } from "@/lib/lab/queue"
-import { IN_HOUSE, PATIENT_TYPES } from "@/components/lab/registration/shared"
+import { IN_HOUSE, ORGANISATIONS, PATIENT_TYPES } from "@/components/lab/registration/shared"
 
 type Result = { error?: string; id?: string }
 
@@ -46,6 +47,8 @@ export interface OrderInput {
   /** India time, "YYYY-MM-DDTHH:mm" */
   billTime?: string
   collectionType?: string
+  /** where the sample is when the bill is confirmed */
+  sampleStatus?: "WAITING" | "COLLECTED" | "RECEIVED"
   mrn?: string
   nationalId?: string
   phoneBelongsTo?: string
@@ -62,6 +65,8 @@ function istTime(s?: string) {
 }
 
 /** Bill a patient for tests: creates the invoice (seen in Billing), the payment and one sample per sample type. */
+const OUT_SUFFIX = " (Outsourced)"
+
 export async function createLabOrder(input: OrderInput): Promise<Result & { billId?: string; testIds?: string[] }> {
   const user = await labUser()
   if (!user) return { error: DENIED }
@@ -113,6 +118,11 @@ export async function createLabOrder(input: OrderInput): Promise<Result & { bill
         data: { receiptNumber: await generateReceiptNumber(tx), patientId: patient.id, billId: bill.id, amount: paid, method: input.method, referenceNumber: clip(input.paymentRef, 40) || null, receivedById: user.id, cashSessionId: cashSession?.id ?? null },
       })
     }
+    // the sample is taken at the counter; the test waits in Accession until it is received, then goes to Pending Reports
+    const received = new Date()
+    const status = input.sampleStatus === "WAITING" || input.sampleStatus === "RECEIVED" ? input.sampleStatus : "COLLECTED"
+    // tests on the outsourced price list are tested by an outside lab
+    const outsourcedNames = new Set((await tx.rateItem.findMany({ where: { category: "OUTSOURCED", name: { in: items.map((i) => i.name.replace(OUT_SUFFIX, "")) } }, select: { name: true } })).map((r) => r.name))
     const sampleIds = new Map<string, string>()
     const tests = []
     for (const i of items) {
@@ -121,12 +131,16 @@ export async function createLabOrder(input: OrderInput): Promise<Result & { bill
       if (!sampleIds.has(sampleType)) sampleIds.set(sampleType, await nextSampleId(tx))
       tests.push({
         panelKey: panel ? panel.key : "custom",
-        name: i.name,
+        name: !panel && outsourcedNames.has(i.name.replace(OUT_SUFFIX, "")) && i.name.endsWith(OUT_SUFFIX) ? i.name.replace(OUT_SUFFIX, "") : i.name,
         department: panel?.department ?? "OTHER",
         sampleType,
         sampleId: sampleIds.get(sampleType)!,
         price: i.price - i.concession,
-        events: { create: { action: "Billed", byName: user.name } },
+        outsourced: !panel && i.name.endsWith(OUT_SUFFIX) && outsourcedNames.has(i.name.replace(OUT_SUFFIX, "")),
+        stage: status === "WAITING" ? "BOOKED" : status === "RECEIVED" ? "ACCESSIONED" : "COLLECTED",
+        ...(status !== "WAITING" ? { collectedAt: received } : {}),
+        ...(status === "RECEIVED" ? { receivedAt: received } : {}),
+        events: { create: [{ action: "Billed", byName: user.name }, ...(status !== "WAITING" ? [{ action: "Sample collected", byName: user.name }] : []), ...(status === "RECEIVED" ? [{ action: "Sample received", byName: user.name }] : [])] },
       })
     }
     const order = await tx.labOrder.create({
@@ -136,7 +150,7 @@ export async function createLabOrder(input: OrderInput): Promise<Result & { bill
         billId: bill.id,
         designation: clip(input.designation, 10) || null,
         patientType,
-        organisation: IN_HOUSE,
+        organisation: ORGANISATIONS.includes(String(input.organisation)) ? String(input.organisation) : IN_HOUSE,
         referrer: clip(input.referrer, 80) || "SELF",
         consultingDoctor: clip(input.consultingDoctor, 80) || null,
         emergency: !!input.emergency,
@@ -165,8 +179,8 @@ export async function createLabOrder(input: OrderInput): Promise<Result & { bill
 export type SampleAction = "collect" | "receive" | "reject" | "recollect" | "cancel" | "rerun" | "outsource" | "critical" | "dispatch" | "printed"
 
 export async function sampleAction(testIds: string[], action: SampleAction, reason?: string): Promise<Result> {
-  // accession (receive / reject) belongs to the lab head
-  const headOnly = action === "receive" || action === "reject"
+  // the technician and the lab head can both receive samples and release a signed report
+  const headOnly = false
   const user = await labUser(headOnly)
   if (!user) return { error: headOnly ? HEAD_ONLY : DENIED }
   const tests = await prisma.labTest.findMany({ where: { id: { in: testIds.slice(0, 100) } } })
@@ -190,6 +204,11 @@ export async function sampleAction(testIds: string[], action: SampleAction, reas
     // a rejected sample's values must not survive into the recollected one
     if (action === "reject" && t.reportId) await prisma.clinicalReport.delete({ where: { id: t.reportId } })
     await prisma.labTest.update({ where: { id: t.id }, data: { ...data, events: { create: { action, detail: note || null, byName: user.name } } } })
+    // a hand-marked critical (e.g. a positive culture) gets its own alert to call out, like the automatic ones
+    if (action === "critical") {
+      if (!t.critical) await prisma.criticalAlert.upsert({ where: { testId_analyte: { testId: t.id, analyte: "Marked critical" } }, create: { testId: t.id, analyte: "Marked critical", value: "-", limitText: "Marked critical by the lab (microbiology alert value)", department: t.department }, update: {} })
+      else await prisma.criticalAlert.deleteMany({ where: { testId: t.id, analyte: "Marked critical", calledAt: null } })
+    }
     done++
   }
   if (!done) return { error: action === "dispatch" || action === "printed" ? "The lab head has to sign the report first" : "Nothing to update at this stage" }
@@ -207,6 +226,25 @@ export interface ResultInput {
   reason?: string
 }
 
+/** The three times printed on the report. Typed as IST "YYYY-MM-DDTHH:mm"; blank leaves a time unchanged. */
+export async function saveTimes(testId: string, times: { collectedAt: string; receivedAt: string; completedAt: string }): Promise<Result> {
+  const user = await labUser()
+  if (!user) return { error: DENIED }
+  const read = (v: string) => (v ? new Date(`${v}:00+05:30`) : undefined)
+  const [collectedAt, receivedAt, completedAt] = [read(times.collectedAt), read(times.receivedAt), read(times.completedAt)]
+  for (const d of [collectedAt, receivedAt, completedAt]) if (d && Number.isNaN(d.getTime())) return { error: "Enter valid dates and times" }
+  if (collectedAt && receivedAt && receivedAt < collectedAt) return { error: "Receiving time cannot be before collection time" }
+  if (receivedAt && completedAt && completedAt < receivedAt) return { error: "Reporting time cannot be before receiving time" }
+  const test = await prisma.labTest.findUnique({ where: { id: testId }, select: { id: true } })
+  if (!test) return { error: "Test not found" }
+  await prisma.labTest.update({
+    where: { id: testId },
+    data: { ...(collectedAt && { collectedAt }), ...(receivedAt && { receivedAt }), ...(completedAt && { completedAt }), events: { create: { action: "Report times edited", byName: user.name } } },
+  })
+  refresh()
+  return {}
+}
+
 export async function saveResults(input: ResultInput): Promise<Result> {
   const user = await labUser()
   if (!user) return { error: DENIED }
@@ -217,20 +255,29 @@ export async function saveResults(input: ResultInput): Promise<Result> {
   const panel = panelByKey(test.panelKey)
   const patient = test.order.patient
   const group = input.group in GROUP_LABEL ? input.group : defaultGroup(patient.gender, calculateAge(patient.dob), patient.dob)
+  const ageDaysOnTest = patient.dob ? Math.max(0, Math.floor(((test.receivedAt ?? test.createdAt).getTime() - patient.dob.getTime()) / 86_400_000)) : null
   const items = input.rows.slice(0, 80).flatMap((r) => {
     const testName = clip(r.testName, 120)
     const value = clip(r.value, 500)
     if (!testName || !value) return []
     // hospital formats carry their own ranges; only free rows take the typed one
     const row = panel?.rows.find((x) => x.name === testName)
-    const ref = row ? refFor(row, group) : clip(r.referenceRange, 80)
+    const ref = row ? refFor(row, group, { ageDays: patient.dob ? Math.floor((Date.now() - patient.dob.getTime()) / 86_400_000) : null, sex: patient.gender }) : clip(r.referenceRange, 80)
     const unit = row ? (row.unit ?? null) : clip(r.unit, 30) || null
-    const flag = flagFor(value, ref)
+    // the hospital's critical limits override the ordinary high / low flag
+    const critical = criticalFor(test.panelKey, testName, value, ageDaysOnTest)
+    const flag = critical ? ("CRITICAL" as const) : flagFor(value, ref)
     return [{ testName, value, unit, referenceRange: ref || null, flag, highlight: !!r.highlight }]
   })
+  const hits = items.flatMap((i) => {
+    const hit = criticalFor(test.panelKey, i.testName, i.value, ageDaysOnTest)
+    return hit ? [{ ...hit, value: i.value, unit: i.unit ?? hit.unit }] : []
+  })
   const findings = clip(input.findings, 5000) || null
+  const diffError = differentialError(test.panelKey, Object.fromEntries(items.map((i) => [i.testName, i.value])))
+  if (diffError) return { error: diffError }
   if (!items.length && !findings) return { error: "Enter at least one result" }
-  const complete = !panel?.rows.length || panel.rows.every((r) => r.name === "Other" || items.some((i) => i.testName === r.name))
+  const complete = !panel?.rows.length || panel.rows.every((r) => r.name === "Other" || r.name === "Others" || items.some((i) => i.testName === r.name))
   const now = new Date()
   const wasSigned = test.stage === "SIGNED" || test.stage === "DISPATCHED"
 
@@ -264,6 +311,9 @@ export async function saveResults(input: ResultInput): Promise<Result> {
         stage: complete ? "COMPLETED" : "PARTIAL",
         completedAt: complete ? now : null,
         reportedBy: user.name,
+        ...(hits.length ? { critical: true } : {}),
+        // a technician's save must be sent to the lab head again; the head's own entry is already with the head
+        submittedAt: isLabHead(user.role) ? now : null,
         rerun: test.rerun === "REQUESTED" ? "DONE" : test.rerun,
         // any change after signing needs a fresh signature
         signedAt: null,
@@ -274,28 +324,38 @@ export async function saveResults(input: ResultInput): Promise<Result> {
         events: { create: { action: wasSigned ? "Amended after signing (signature removed)" : "Results saved", detail: amending ? reason : null, byName: user.name } },
       },
     })
+    // critical values: one alert per analyte, to be phoned through and logged. A call already logged is kept.
+    await tx.criticalAlert.deleteMany({ where: { testId: test.id, calledAt: null, NOT: { analyte: { in: [...hits.map((h) => h.analyte), "Marked critical"] } } } })
+    for (const h of hits) {
+      await tx.criticalAlert.upsert({
+        where: { testId_analyte: { testId: test.id, analyte: h.analyte } },
+        create: { testId: test.id, analyte: h.analyte, value: h.value, unit: h.unit || null, limitText: h.limitText, department: h.department },
+        update: { value: h.value, unit: h.unit || null, limitText: h.limitText },
+      })
+    }
+    if (hits.length) await tx.labEvent.create({ data: { testId: test.id, action: "Critical value", detail: hits.map((h) => `${h.analyte} ${h.value} ${h.unit ?? ""} (critical: ${h.limitText})`.replace(/\s+/g, " ")).join("; "), byName: user.name } })
   })
   refresh()
   return {}
 }
 
 /**
- * Review and sign. The passkey is the signing lab head's password, so a technician's session can
- * only sign when that doctor types it in. The signature is recorded as the doctor's.
+ * Review and sign. The passkey is the signing doctor's password: a technician can sign too, once the doctor has given the passkey.
+ * The signature is always recorded as the doctor's.
  */
 export async function signTests(testIds: string[], passkey: string, doctorId?: string): Promise<Result> {
+  // the technician and the lab head both review and sign; the doctor's passkey is what authorises it
   const user = await labUser()
   if (!user) return { error: DENIED }
-  const signerId = doctorId || (isLabHead(user.role) ? user.id : "")
-  const doctor = signerId ? await prisma.user.findFirst({ where: { id: signerId, role: "LAB_HEAD", active: true } }) : null
-  if (!doctor) return { error: "Select Signing Doctor" }
-  if (!verifyPassword(String(passkey), doctor.passwordHash)) return { error: "Wrong passkey" }
+  const doctor = await prisma.user.findFirst({ where: { id: doctorId || (isLabHead(user.role) ? user.id : "none"), role: "LAB_HEAD", active: true } })
+  if (!doctor) return { error: "Select the signing doctor" }
+  if (!verifyPassword(String(passkey).trim(), doctor.passwordHash)) return { error: "Wrong passkey" }
   const tests = await prisma.labTest.findMany({ where: { id: { in: testIds.slice(0, 100) }, stage: { in: ["COMPLETED", "PARTIAL"] }, reportId: { not: null } } })
-  if (!tests.length) return { error: "Nothing is waiting for a signature" }
+  if (!tests.length) return { error: "Nothing to sign. Enter and save the values first" }
   for (const t of tests) {
     await prisma.labTest.update({
       where: { id: t.id },
-      data: { stage: "SIGNED", signedAt: new Date(), signedById: doctor.id, signedByName: doctor.name, events: { create: { action: SIGNED_WITH_PASSKEY, byName: doctor.name, detail: doctor.id === user.id ? null : `Passkey entered on ${user.name}'s session` } } },
+      data: { stage: "SIGNED", signedAt: new Date(), signedById: doctor.id, signedByName: doctor.name, events: { create: { action: SIGNED_WITH_PASSKEY, byName: doctor.name, detail: doctor.id === user.id ? null : `Verified by ${user.name} (technician) with ${doctor.name}'s passkey` } } },
     })
   }
   refresh()

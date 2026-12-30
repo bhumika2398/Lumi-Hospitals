@@ -146,6 +146,8 @@ export function WorklistView({ rows, status, view, instruments, me }: { rows: Op
                       const left = times.length ? Math.min(...times) : null
                       const review = g.find((x) => ["ACCESSIONED", "PARTIAL", "COMPLETED"].includes(x.stage)) ?? r
                       const ready = g.filter((x) => x.canSubmit).map((x) => x.id)
+                      // several tests of one order: open the whole order (Review all / Sign all / Release all)
+                      const wholeOrder = view === "patient" && g.length > 1 && g.every((x) => x.orderId === g[0].orderId)
                       return (
                         <tr key={ids[0]} className="cursor-pointer hover:bg-muted/40" onClick={() => router.push(view === "patient" ? `/lab/patient/${r.patientId}` : `/lab/test/${r.id}`)}>
                           <td className={td} onClick={(e) => e.stopPropagation()}>
@@ -166,7 +168,7 @@ export function WorklistView({ rows, status, view, instruments, me }: { rows: Op
                           <td className={`${td} text-xs`}>{view === "patient" ? unique(g.map((x) => STAGE_LABEL[x.stage as Stage])).join(", ") : <span className="font-mono">{r.sampleId}</span>}</td>
                           <td className={td} onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-end gap-1">
-                              <Button size="sm" className="bg-blue-700 font-semibold text-white hover:bg-blue-800" nativeButton={false} render={<Link href={`/lab/test/${review.id}`}>Review</Link>} />
+                              <Button size="sm" className="bg-blue-700 font-semibold text-white hover:bg-blue-800" nativeButton={false} render={<Link href={wholeOrder ? `/lab/order/${g[0].orderId}` : `/lab/test/${review.id}`}>{wholeOrder ? "Review all" : "Review"}</Link>} />
                               <Button size="sm" className="bg-green-700 font-semibold text-white hover:bg-green-800" disabled={pending || !ready.length} title={ready.length ? undefined : "Enter results first"} onClick={() => run(() => submitTests(ready), "Submitted")}>Submit</Button>
                               <Button size="sm" variant="outline" className="font-semibold" nativeButton={false} render={<Link href={`/lab/patient/${r.patientId}`}>Open</Link>} />
                             </div>

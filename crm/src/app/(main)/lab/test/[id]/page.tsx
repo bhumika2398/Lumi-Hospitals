@@ -12,6 +12,8 @@ import { calculateAge, patientDisplayName } from "@/lib/format"
 
 const BAR: Record<string, string> = { PARTIAL: "bg-amber-500", COMPLETED: "bg-blue-500", SIGNED: "bg-green-600", DISPATCHED: "bg-green-800", REJECTED: "bg-red-600", CANCELLED: "bg-red-600" }
 
+const istInput = (d: Date | null) => (d ? new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 16) : "")
+
 export default async function LabTestPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getLabUser()
   const { id } = await params
@@ -72,15 +74,17 @@ export default async function LabTestPage({ params }: { params: Promise<{ id: st
         status={STAGE_LABEL[test.stage as Stage]}
         panelKey={test.panelKey}
         group={(report?.sampleGroup as SampleGroup) ?? defaultGroup(p.gender, age, p.dob)}
+        who={{ ageDays: p.dob ? Math.floor((Date.now() - p.dob.getTime()) / 86_400_000) : null, sex: p.gender }}
         saved={report?.labResults.map((r) => ({ testName: r.testName, value: r.value, unit: r.unit ?? "", referenceRange: r.referenceRange ?? "", highlight: r.highlight })) ?? []}
         notes={(notesRecord?.data as { notes?: Record<string, string> } | undefined)?.notes ?? {}}
         findings={report?.findings ?? ""}
+        times={{ collectedAt: istInput(test.collectedAt), receivedAt: istInput(test.receivedAt), completedAt: istInput(test.completedAt) }}
         impression={report?.impression ?? ""}
         signed={signed}
         open={open}
-        canSign={isLabHead(user.role)}
+        canSign
         signers={signers}
-        signer={isLabHead(user.role) ? user.id : ""}
+        signer={isLabHead(user.role) ? user.id : (signers[0]?.id ?? "")}
         doctors={[...new Set([...doctors.map((d) => d.name), ...(test.assignedTo ? [test.assignedTo] : [])])]}
         assignedTo={test.assignedTo ?? ""}
         preliminary={!!test.preliminaryAt}

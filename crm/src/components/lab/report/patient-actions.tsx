@@ -62,6 +62,7 @@ export function PatientToolbar(props: {
   events: { id: string; at: string; byName: string; action: string; detail: string | null; test: string }[]
   submitIds: string[]
   signIds: string[]
+  signItems: { id: string; name: string }[]
   reviewIds: string[]
   viewIds: string[]
   signers: { id: string; name: string }[]
@@ -71,6 +72,7 @@ export function PatientToolbar(props: {
   const [audit, setAudit] = useState(false)
   const [signing, setSigning] = useState(false)
   const [password, setPassword] = useState("")
+  const [chosen, setChosen] = useState<string[]>([])
   const [doctor, setDoctor] = useState(props.signer)
   const badge = (n: number) => <span className="ml-1 rounded bg-background px-1 text-xs text-foreground">{n}</span>
   return (
@@ -88,10 +90,11 @@ export function PatientToolbar(props: {
       <Button size="sm" variant="outline" onClick={() => setAudit(true)}>Audit Trail</Button>
       <Button size="sm" variant="outline" className="gap-1" onClick={() => router.refresh()}>Refresh<RefreshCw className="h-3.5 w-3.5" /></Button>
       <span title={props.submitIds.length ? undefined : "Nothing to submit"}>
-        <Button size="sm" disabled={pending || !props.submitIds.length} onClick={() => run(() => submitTests(props.submitIds), "Submitted")}>Submit All{badge(props.submitIds.length)}</Button>
+        <Button size="sm" disabled={pending || !props.submitIds.length} onClick={() => run(() => submitTests(props.submitIds), "Submitted")}>Release All{badge(props.submitIds.length)}</Button>
       </span>
       <span title={props.signIds.length ? undefined : "No completed reports waiting for a signature"}>
-        <Button size="sm" variant="secondary" disabled={pending || !props.signIds.length} onClick={() => setSigning(true)}>Sign All{badge(props.signIds.length)}</Button>
+        <Button size="sm" variant="secondary" disabled={pending || !props.signIds.length} onClick={() => { setChosen([]); setSigning(true) }}>Review &amp; Release{badge(props.signIds.length)}</Button>
+        <Button size="sm" className="ml-1" disabled={pending || !props.signIds.length} onClick={() => { setChosen(props.signItems.map((t) => t.id)); setSigning(true) }}>Sign All{badge(props.signIds.length)}</Button>
       </span>
       <div className="flex" title={props.reviewIds.length ? undefined : "Nothing is waiting for review"}>
         <Button size="sm" className="rounded-r-none" disabled={!props.reviewIds.length} onClick={() => router.push(`/lab/test/${props.reviewIds[0]}`)}>Review All{badge(props.reviewIds.length)}</Button>
@@ -100,8 +103,8 @@ export function PatientToolbar(props: {
           <DropdownMenuContent className="w-64">
             {props.viewIds.length > 0 ? (
               <>
-                <DropdownMenuItem render={<a href={`/api/lab-report?ids=${props.viewIds.slice(0, 40).join(",")}`} target="_blank" rel="noopener noreferrer">All reports with letterhead</a>} />
-                <DropdownMenuItem render={<a href={`/api/lab-report?ids=${props.viewIds.slice(0, 40).join(",")}&letterhead=0`} target="_blank" rel="noopener noreferrer">All reports without letterhead</a>} />
+                <DropdownMenuItem render={<a href={`/api/lab-report?ids=${props.viewIds.slice(0, 40).join(",")}`} target="_blank" rel="noopener noreferrer">Released reports with letterhead</a>} />
+                <DropdownMenuItem render={<a href={`/api/lab-report?ids=${props.viewIds.slice(0, 40).join(",")}&letterhead=0`} target="_blank" rel="noopener noreferrer">Released reports without letterhead</a>} />
               </>
             ) : (
               <DropdownMenuItem disabled>No saved results yet</DropdownMenuItem>
@@ -112,14 +115,23 @@ export function PatientToolbar(props: {
 
       <Dialog open={signing} onOpenChange={setSigning}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Sign {props.signIds.length} report(s)</DialogTitle></DialogHeader>
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => signTests(props.signIds, password, doctor), "Reports signed", () => { setSigning(false); setPassword("") }) }}>
+          <DialogHeader><DialogTitle>Release reports: choose the tests to sign and send</DialogTitle></DialogHeader>
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(() => signTests(chosen, password, doctor), "Selected reports signed", () => { setSigning(false); setPassword("") }) }}>
+            <div className="max-h-52 space-y-1 overflow-y-auto rounded-md border p-2 text-sm">
+              {props.signItems.map((t) => (
+                <label key={t.id} className="flex items-center gap-2">
+                  <input type="checkbox" checked={chosen.includes(t.id)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, t.id] : c.filter((x) => x !== t.id)))} />
+                  {t.name}
+                </label>
+              ))}
+              <button type="button" className="text-xs text-primary hover:underline" onClick={() => setChosen(chosen.length === props.signItems.length ? [] : props.signItems.map((t) => t.id))}>{chosen.length === props.signItems.length ? "Clear all" : "Select all"}</button>
+            </div>
             <select className="h-8 w-full rounded-md border bg-background px-2 text-sm font-medium" aria-label="Select Signing Doctor" value={doctor} onChange={(e) => setDoctor(e.target.value)}>
               <option value="">Select Doctor</option>
               {props.signers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
             <Input type="password" autoComplete="new-password" placeholder="Enter Passkey" aria-label="Passkey" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <Button type="submit" className="w-full" disabled={pending || !password || !doctor}>Review and Sign</Button>
+            <Button type="submit" className="w-full" disabled={pending || !password || !doctor || !chosen.length}>Sign {chosen.length} selected</Button>
           </form>
         </DialogContent>
       </Dialog>

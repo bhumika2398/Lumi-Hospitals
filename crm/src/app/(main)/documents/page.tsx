@@ -18,6 +18,7 @@ const KINDS = [
   { key: "report", label: "Reports" },
   { key: "refund", label: "Refunds" },
   { key: "sheet", label: "Consultations" },
+  { key: "history", label: "Patient history" },
 ]
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`)

@@ -70,7 +70,7 @@ export default async function LabInvoicingPage({ searchParams }: { searchParams:
   const range = readRange(sp)
   const organisation = sp.organisation ?? ""
   const billed = new Set(invoices.flatMap((i) => i.orderIds ?? []))
-  const open = live(await loadLabBills(range)).filter((r) => r.status !== "REFUNDED" && r.order.organisation !== "In-house Lab" && !billed.has(r.order.id))
+  const open = live(await loadLabBills(range)).filter((r) => r.status !== "REFUNDED" && !["In-house Lab", "Outsourced Labs", "Miscellaneous Test"].includes(r.order.organisation) && !billed.has(r.order.id))
   const names = [...new Set(open.map((r) => r.order.organisation))].sort()
   const shown = organisation ? names.filter((n) => n === organisation) : names
   const summary = [

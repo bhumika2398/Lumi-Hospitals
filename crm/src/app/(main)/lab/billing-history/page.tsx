@@ -12,15 +12,16 @@ import { dayRange, fmtDateTime, rupees, selectCls } from "@/components/lab/regis
 
 const STATUSES = [["", "All statuses"], ["PAID", "Paid"], ["PARTIALLY_PAID", "Partially paid"], ["PENDING", "Unpaid"], ["DUE", "With dues"], ["CANCELLED", "Cancelled"]]
 
-export default async function LabBillingHistoryPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; status?: string; q?: string }> }) {
+export default async function LabBillingHistoryPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; status?: string; q?: string; org?: string }> }) {
   await getLabUser()
   const sp = await searchParams
   const q = (sp.q ?? "").trim().slice(0, 80)
   const status = STATUSES.some(([v]) => v === sp.status) ? (sp.status ?? "") : ""
   const range = dayRange(sp.from, sp.to, 30)
+  const org = ["In-house Lab", "Outsourced Labs", "Miscellaneous Test"].includes(sp.org ?? "") ? sp.org! : ""
 
   const orders = await prisma.labOrder.findMany({
-    where: { billId: { not: null }, createdAt: range.filter },
+    where: { billId: { not: null }, createdAt: range.filter, ...(org ? { organisation: org } : {}) },
     orderBy: { createdAt: "desc" },
     include: { patient: true, tests: { select: { name: true } } },
     take: 2000,
@@ -61,7 +62,7 @@ export default async function LabBillingHistoryPage({ searchParams }: { searchPa
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Billing History</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{org === "Miscellaneous Test" ? "Miscellaneous Billing History" : org === "Outsourced Labs" ? "Outsourced Labs Billing History" : "Billing History"}</h1>
         <ExportCsvButton
           name={`lab-bills-${range.from}-to-${range.to}.csv`}
           rows={[
@@ -70,9 +71,10 @@ export default async function LabBillingHistoryPage({ searchParams }: { searchPa
           ]}
         />
       </div>
-      <form key={`${range.from}${range.to}${status}${q}`} className="lab-toolbar flex flex-wrap items-end gap-2 text-xs">
+      <form key={`${range.from}${range.to}${status}${q}${org}`} className="lab-toolbar flex flex-wrap items-end gap-2 text-xs">
         <label>From<Input type="date" name="from" defaultValue={range.from} /></label>
         <label>To<Input type="date" name="to" defaultValue={range.to} /></label>
+        <label>Organisation<select name="org" defaultValue={org} className={selectCls}><option value="">All</option><option>In-house Lab</option><option>Outsourced Labs</option><option>Miscellaneous Test</option></select></label>
         <label>Status<select name="status" defaultValue={status} className={selectCls}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="min-w-56 flex-1">Search<Input name="q" defaultValue={q} placeholder="Bill no, order no, patient, ID, phone, organisation" /></label>
         <Button type="submit">Filter</Button>

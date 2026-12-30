@@ -134,6 +134,23 @@ export const LAB_MODULES: LabModule[] = [
     filters: ["department", "status"],
   },
   {
+    slug: "misc-tests",
+    title: "Miscellaneous Tests",
+    description: "Any test or service outside the standard menu: record, price and result it here.",
+    fields: [f("date", "Date", "date", true), f("testName", "Test / service", "text", true), f("patientName", "Patient name", "text", true), f("uhid", "UHID"), f("phone", "Phone", "tel"), pick("department", "Department", DEPARTMENTS), f("sampleType", "Sample / specimen"), f("referrer", "Referred by"), f("price", "Price (₹)", "number"), f("result", "Result / findings", "textarea"), f("notes", "Notes", "textarea"), status("Booked", "Sample received", "In progress", "Reported", "Cancelled")],
+    columns: ["date", "testName", "patientName", "uhid", "department", "referrer", "price", "result", "status"],
+    filters: ["department", "status"],
+    dateKey: "date",
+  },
+  {
+    slug: "critical-values",
+    title: "Critical Value Data",
+    description: "Alert limits for each test. A result outside these limits is a critical value that must be called out.",
+    fields: [f("analyte", "Test / analyte", "text", true), pick("department", "Department", DEPARTMENTS, true), f("unit", "Unit"), pick("ageGroup", "Applies to", ["All", "Adult male", "Adult female", "Child", "Newborn / infant"]), f("criticalLow", "Critical low", "number"), f("criticalHigh", "Critical high", "number"), f("callTo", "Call to (person / ward)"), f("action", "Action to take", "textarea"), f("source", "Source / reference"), status("Active", "Inactive")],
+    columns: ["analyte", "department", "ageGroup", "criticalLow", "criticalHigh", "unit", "callTo", "status"],
+    filters: ["department", "ageGroup", "status"],
+  },
+  {
     slug: "referrals",
     title: "Referral Management",
     description: "Referring doctors, hospitals and clinics.",

@@ -27,13 +27,17 @@ const STAGES: Record<AccessionTab, string[]> = {
   accessed: ["ACCESSIONED", "PARTIAL", "COMPLETED", "SIGNED", "DISPATCHED"],
   rejected: ["REJECTED"],
 }
-const VIEWS = ["Sample Wise", "Bill Wise", "Emergency", "Recollection Required"] as const
+const VIEWS = ["Bill Wise", "Sample Wise", "Emergency", "Recollection Required"] as const
 
+import { labelSampleIds } from "@/lib/lab/tubes"
 const labelUrl = (ids: string[]) => `/api/sample-label?ids=${ids.slice(0, 100).join(",")}`
 
+const latest = (g: OpRow[]) => Math.max(...g.map((r) => new Date(r.receivedAt ?? r.createdAt).getTime()))
 type Label = { ids: string[]; sampleId: string; uhid: string; name: string; ageSex: string; at: string }
-const labelsFor = (rows: OpRow[]): Label[] =>
-  groupBy(rows, (r) => r.sampleId).map(([sampleId, g]) => ({ ids: g.map((r) => r.id), sampleId, uhid: g[0].uhid, name: g[0].name, ageSex: `${g[0].gender}/${g[0].age}`, at: dateTime(new Date()) }))
+const labelsFor = (rows: OpRow[]): Label[] => {
+  const ids = labelSampleIds(rows)
+  return groupBy(rows.filter((r) => ids.includes(r.sampleId)), (r) => r.sampleId).map(([sampleId, g]) => ({ ids: g.map((r) => r.id), sampleId, uhid: g[0].uhid, name: g[0].name, ageSex: `${g[0].gender}/${g[0].age}`, at: dateTime(new Date()) }))
+}
 
 const Barcode = ({ value }: { value: string }) => (
   <span className="block h-8 w-40 bg-white [&>svg]:size-full" role="img" aria-label={`Barcode ${value}`} dangerouslySetInnerHTML={{ __html: code128Svg(value) }} />
@@ -47,7 +51,7 @@ export function AccessionView({ rows, tab, head }: { rows: OpRow[]; tab: Accessi
   const [branch, setBranch] = useState("")
   const [from, setFrom] = useState("")
   const [to, setTo] = useState("")
-  const [view, setView] = useState<(typeof VIEWS)[number]>("Sample Wise")
+  const [view, setView] = useState<(typeof VIEWS)[number]>("Bill Wise")
   const [open, setOpen] = useState(false)
   const [org, setOrg] = useState("")
   const [sampleType, setSampleType] = useState("")
@@ -73,9 +77,10 @@ export function AccessionView({ rows, tab, head }: { rows: OpRow[]; tab: Accessi
       (!patientType || r.patientType === patientType) &&
       inRange(r.createdAt, from, to),
   )
-  const groups = groupBy(shown, (r) => (view === "Bill Wise" ? r.orderId : r.sampleId))
+  const groups = groupBy(shown, (r) => (view === "Sample Wise" ? r.sampleId : r.orderId))
     .map(([key, g]) => ({ key, g, ids: g.map((r) => r.id) }))
-    .sort((a, b) => Number(b.g[0].emergency) - Number(a.g[0].emergency))
+    // newest first, so a sample just received is at the top of Accessed; the waiting lists put emergencies first
+    .sort((a, b) => (tab === "accessed" ? 0 : Number(b.g[0].emergency) - Number(a.g[0].emergency)) || latest(b.g) - latest(a.g))
   const selected = groups.filter((x) => picked.includes(x.key)).flatMap((x) => x.ids)
   const target = selected.length ? selected : groups.flatMap((x) => x.ids)
   const targetRows = shown.filter((r) => target.includes(r.id))
@@ -88,14 +93,17 @@ export function AccessionView({ rows, tab, head }: { rows: OpRow[]; tab: Accessi
     const w = window.open("", "_blank")
     run(() => sampleAction(ids, "receive"), "Received", (ok) => {
       if (!w) return toast.error("Allow pop-ups to print the labels")
-      if (ok) w.location.href = labelUrl(ids)
-      else w.close()
+      if (ok) {
+        w.location.href = labelUrl(ids)
+        // the received samples now live under Accessed, where the values are entered
+        router.push("/lab/accession?tab=accessed")
+      } else w.close()
     })
   }
   const act = (ids: string[], action: SampleAction, done: string, ask?: string) => {
     const reason = ask ? window.prompt(ask) : undefined
     if (reason === null) return
-    run(() => sampleAction(ids, action, reason), done)
+    run(() => sampleAction(ids, action, reason), done, (ok) => { if (ok && action === "receive") router.push("/lab/accession?tab=accessed") })
   }
   const print = (ids: string[]) => (ids.length ? window.open(labelUrl(ids), "_blank") : toast.error("No samples to print"))
   const workList = () =>
@@ -263,6 +271,8 @@ export function AccessionView({ rows, tab, head }: { rows: OpRow[]; tab: Accessi
                           <Button size="sm" disabled={pending} onClick={() => andPrint(waiting)}>Receive and Print</Button>
                         ) : rejected.length > 0 ? (
                           <Button size="sm" disabled={pending} onClick={() => act(rejected, "recollect", "Sent back for collection")}>Recollect</Button>
+                        ) : tab === "accessed" ? (
+                          <Button size="sm" nativeButton={false} render={<Link href={`/lab/order/${r.orderId}`}>{g.every((x) => ["SIGNED", "DISPATCHED"].includes(x.stage)) ? "Open" : "Enter values"}</Link>} />
                         ) : (
                           <Button size="sm" variant="outline" onClick={() => print(ids)}>Print</Button>
                         )}

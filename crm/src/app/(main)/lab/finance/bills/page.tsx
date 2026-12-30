@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { PATIENT_TYPES } from "@/components/lab/registration/shared"
 import { TestChips } from "@/components/lab/test-chips"
 import { getLabUser } from "@/lib/lab/session"
 import { ExportCsvButton } from "@/components/lab/export-csv"

@@ -236,6 +236,16 @@ class Flow {
     this.y -= 6
   }
 
+  /** who checked the document, on the left of the page */
+  verifiedBy(name: string, role: string) {
+    this.ensure(46)
+    const top = this.y - 12
+    this.textAt("Verified By", this.body.x, top, 8, false, MUTED)
+    this.textAt(safe(name), this.body.x, top - 13, 9.5, true, INK)
+    this.textAt(safe(role), this.body.x, top - 25, 8, false, MUTED)
+    this.y -= 46
+  }
+
   async signature(opts: { name: string; role?: string | null; image?: Uint8Array | null; caption?: string }) {
     const blockH = 70
     this.ensure(blockH + 10)
@@ -376,6 +386,8 @@ export interface BillData {
   netAmount: number
   amountPaid: number
   balanceDue: number
+  /** lab technician named on laboratory bills */
+  verifiedBy?: string | null
   payments: Array<{ receiptNumber: string; method: string; amount: number; referenceNumber?: string | null; paidAt: Date | string }>
 }
 
@@ -423,6 +435,7 @@ export async function buildBillPdf(d: BillData): Promise<Uint8Array> {
       d.payments.map((p) => [p.receiptNumber, fmtDateTime(p.paidAt), METHOD[p.method] ?? p.method, p.referenceNumber || "-", groupIndian(p.amount)]),
     )
   }
+  if (d.verifiedBy) fl.verifiedBy(d.verifiedBy, "Lab Technician")
   fl.note("This is a computer-generated invoice and does not require a signature.")
   return fl.doc.finish()
 }

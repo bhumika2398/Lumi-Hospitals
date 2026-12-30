@@ -59,7 +59,7 @@ export async function loadRows(me: string, where: Prisma.LabTestWhereInput = {})
       dispatchedAt: iso(t.dispatchedAt),
       printedAt: iso(t.printedAt),
       tatLeft: tatMinutesLeft(t),
-      canSubmit: !!t.reportId && (t.stage === "SIGNED" || ((t.stage === "PARTIAL" || t.stage === "COMPLETED") && !t.submittedAt)),
+      canSubmit: t.stage === "SIGNED" && !!t.reportId,
       lists: WORKLIST_FILTERS.filter((f) => f.match(t, all, me)).map((f) => f.key),
     }
   })

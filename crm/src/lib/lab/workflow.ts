@@ -39,16 +39,19 @@ export function tatMinutesLeft(t: TatInput, now = Date.now()): number | null {
 }
 export const tatText = (min: number) => `${min < 0 ? "TAT exceeded by" : "TAT left"} ${Math.floor(Math.abs(min) / 60)}h ${Math.abs(min) % 60}m`
 
-export type FilterTest = TatInput & { critical: boolean; rerun: string | null; outsourced: boolean; preliminaryAt?: Date | null; assignedTo?: string | null; orderId: string }
+export type FilterTest = TatInput & { critical: boolean; rerun: string | null; outsourced: boolean; preliminaryAt?: Date | null; submittedAt?: Date | null; assignedTo?: string | null; orderId: string }
 const active = ["ACCESSIONED", "PARTIAL", "COMPLETED", "SIGNED"]
 const signed = (t: FilterTest) => t.stage === "SIGNED" || t.stage === "DISPATCHED"
 
 /** `all` is every test (for order-level filters); `me` is the signed-in lab user's name. */
 export const WORKLIST_FILTERS: { key: string; label: string; match: (t: FilterTest, all: FilterTest[], me: string) => boolean }[] = [
   { key: "all", label: "All Tests", match: (t) => active.includes(t.stage) },
+  { key: "pending", label: "Pending Reports", match: (t) => ["ACCESSIONED", "PARTIAL", "COMPLETED"].includes(t.stage) },
+  { key: "collected", label: "Samples Collected", match: (t) => t.stage === "COLLECTED" },
   { key: "incomplete", label: "Incomplete", match: (t) => t.stage === "ACCESSIONED" },
   { key: "partial", label: "Partially Completed", match: (t) => t.stage === "PARTIAL" },
-  { key: "completed", label: "Pending Approvals", match: (t) => t.stage === "COMPLETED" },
+  { key: "from-tech", label: "Sent by Technician", match: (t) => !!t.submittedAt && ["ACCESSIONED", "PARTIAL", "COMPLETED"].includes(t.stage) },
+  { key: "completed", label: "Pending Approvals", match: (t) => (t.stage === "COMPLETED" || t.stage === "PARTIAL") && !!t.submittedAt },
   { key: "done", label: "Completed", match: (t) => t.stage === "COMPLETED" },
   { key: "preliminary", label: "Preliminary Released", match: (t) => !!t.preliminaryAt && !signed(t) },
   { key: "partially-signed", label: "Partially Signed", match: (t, all) => active.includes(t.stage) && all.some((x) => x.orderId === t.orderId && signed(x)) && all.some((x) => x.orderId === t.orderId && active.includes(x.stage) && !signed(x)) },

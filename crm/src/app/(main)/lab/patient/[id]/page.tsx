@@ -79,7 +79,7 @@ export default async function LabPatientPage({ params, searchParams }: { params:
       tat: left === null ? "" : `${left < 0 ? "TAT Exceeded" : "TAT Remaining"} ${Math.floor(Math.abs(left) / 60)} h ${Math.abs(left) % 60} m`,
       late: (left ?? 0) < 0,
       reviews: events.filter((e) => e.testId === t.id && e.action === "Reviewed and signed").length,
-      canSubmit: !!t.reportId && (t.stage === "SIGNED" || ((t.stage === "PARTIAL" || t.stage === "COMPLETED") && !t.submittedAt)),
+      canSubmit: t.stage === "SIGNED" && !!t.reportId,
       submitted: !!t.submittedAt && !signedStage(t.stage),
       hasReport: !!t.reportId,
       critical: t.critical,
@@ -132,13 +132,14 @@ export default async function LabPatientPage({ params, searchParams }: { params:
         <PatientToolbar
           patientId={id}
           signers={signers}
-          signer={isLabHead(user.role) ? user.id : ""}
+          signer={isLabHead(user.role) ? user.id : (signers[0]?.id ?? "")}
           bills={bills.map((b) => ({ id: b.id, label: `${b.billNumber} · ${rupees(Number(b.netAmount))} · ${Number(b.balanceDue) > 0 ? `Due ${rupees(Number(b.balanceDue))}` : "Paid"}` }))}
           events={events.map((e) => ({ id: e.id, at: e.at.toISOString(), byName: e.byName, action: e.action, detail: e.detail, test: e.test.name }))}
           submitIds={pendingRows.filter((r) => r.canSubmit).map((r) => r.id)}
-          signIds={active.filter((t) => t.stage === "COMPLETED" && t.reportId).map((t) => t.id)}
+          signIds={active.filter((t) => (t.stage === "COMPLETED" || t.stage === "PARTIAL") && t.reportId).map((t) => t.id)}
+          signItems={active.filter((t) => (t.stage === "COMPLETED" || t.stage === "PARTIAL") && t.reportId).map((t) => ({ id: t.id, name: t.name }))}
           reviewIds={active.filter((t) => t.stage === "COMPLETED").map((t) => t.id)}
-          viewIds={tests.filter((t) => t.reportId).map((t) => t.id)}
+          viewIds={tests.filter((t) => t.reportId && (t.stage === "SIGNED" || t.stage === "DISPATCHED")).map((t) => t.id)}
         />
 
         <div className="flex flex-wrap gap-4 border-b">

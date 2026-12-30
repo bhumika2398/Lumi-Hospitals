@@ -17,18 +17,18 @@ const event = (action: string, byName: string, detail?: string) => ({ events: { 
 export async function submitTests(ids: string[]): Promise<Result> {
   const user = await getLabUserOrNull()
   if (!user) return { error: DENIED }
-  const tests = await prisma.labTest.findMany({ where: { id: { in: ids.slice(0, 100) }, reportId: { not: null }, stage: { in: ["PARTIAL", "COMPLETED", "SIGNED"] } } })
+  // a received sample can go to the lab head without any values: the head then enters them
+  const tests = await prisma.labTest.findMany({ where: { id: { in: ids.slice(0, 100) }, stage: { in: ["ACCESSIONED", "PARTIAL", "COMPLETED", "SIGNED"] } } })
   const now = new Date()
   let count = 0
+  let blocked = false
   for (const t of tests) {
     if (t.stage !== "SIGNED" && t.submittedAt) continue
-    const data = t.stage === "SIGNED"
-      ? { stage: "DISPATCHED", dispatchedAt: now, submittedAt: now, ...event("Submitted and dispatched", user.name) }
-      : { submittedAt: now, ...event("Submitted for approval", user.name) }
-    await prisma.labTest.update({ where: { id: t.id }, data })
+    if (t.stage !== "SIGNED" || !t.reportId) { blocked = true; continue }
+    await prisma.labTest.update({ where: { id: t.id }, data: { stage: "DISPATCHED", dispatchedAt: now, submittedAt: now, ...event("Released to patient", user.name) } })
     count++
   }
-  return count ? done() : { error: "Nothing to submit. Enter results first." }
+  return count ? done() : { error: blocked ? "Sign the report first, then release it" : "Nothing to release." }
 }
 
 export async function setInstrument(testId: string, instrument: string): Promise<Result> {
@@ -68,7 +68,8 @@ export async function saveResultNotes(testId: string, notes: Record<string, stri
   const data = { testId, notes: clean }
   if (old) await prisma.labRecord.update({ where: { id: old.id }, data: { data } })
   else if (Object.keys(clean).length) await prisma.labRecord.create({ data: { kind: "result-notes", data, createdBy: user.name } })
-  await prisma.labTest.update({ where: { id: testId }, data: { submittedAt: null } })
+  // a technician's change has to be sent to the lab head again; the lab head's own edit keeps the flag set
+  if (user.role !== "LAB_HEAD") await prisma.labTest.update({ where: { id: testId }, data: { submittedAt: null } })
   return done()
 }
 

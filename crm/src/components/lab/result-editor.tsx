@@ -11,17 +11,18 @@ import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useVoiceDictation } from "@/hooks/use-voice-dictation"
-import { saveResults, signTests } from "@/actions/lab-flow"
+import { saveResults, saveTimes, signTests } from "@/actions/lab-flow"
 import { assignTest, releasePreliminary, saveResultNotes, submitTests } from "@/actions/lab-report"
 import { useLabAction } from "@/components/lab/report/use-lab-action"
 import { TestSettings, type TestMeta } from "@/components/lab/report/test-settings"
-import { derivedValues, flagFor, panelByKey, refFor, GROUP_LABEL, type SampleGroup } from "@/lib/lab/templates"
+import { derivedValues, flagFor, limitDifferential, panelByKey, refFor, refNoteFor, GROUP_LABEL, type SampleGroup, type Who } from "@/lib/lab/templates"
 
 const selectCls = "h-8 w-full rounded-md border bg-background px-2 text-sm"
 /** key in the saved notes that marks a paragraph report as highlighted */
 const HIGHLIGHT = "__highlight"
 /** key for the doctor's own wording of the interpretation */
 const INTERPRETATION = "__interpretation"
+const COMMENT = "__comment"
 export type Amendment = { at: string; by: string; reason: string; changes: { name: string; from: string; to: string }[] }
 type Row = { testName: string; value: string; unit: string; referenceRange: string; highlight: boolean }
 const blank = (): Row => ({ testName: "", value: "", unit: "", referenceRange: "", highlight: false })
@@ -49,9 +50,11 @@ export function ResultEditor(props: {
   status: string
   panelKey: string
   group: SampleGroup
+  who: Who
   saved: Row[]
   notes: Record<string, string>
   findings: string
+  times: { collectedAt: string; receivedAt: string; completedAt: string }
   impression: string
   signed: boolean
   open: boolean
@@ -81,6 +84,7 @@ export function ResultEditor(props: {
   const [extra, setExtra] = useState<Row[]>(free ? (props.saved.length ? props.saved : [blank()]) : [])
   const [findings, setFindings] = useState(props.findings)
   const [impression, setImpression] = useState(props.impression)
+  const [times, setTimes] = useState(props.times)
   const [compact, setCompact] = useState(false)
   const [advanced, setAdvanced] = useState(Object.keys(props.notes).some((k) => k !== HIGHLIGHT))
   const [preview, setPreview] = useState(false)
@@ -131,7 +135,7 @@ export function ResultEditor(props: {
 
   const persist = async () => {
     const rows = [
-      ...fixed.map((r) => ({ testName: r.name, value: valueOf(r.name, r.initial), unit: r.unit ?? "", referenceRange: refFor(r, group), highlight: !!marks[r.name] })),
+      ...fixed.map((r) => ({ testName: r.name, value: valueOf(r.name, r.initial), unit: r.unit ?? "", referenceRange: refFor(r, group, props.who), highlight: !!marks[r.name] })),
       ...extra,
     ]
     const res = await saveResults({ testId, group, rows, findings, impression, reason })
@@ -189,7 +193,7 @@ export function ResultEditor(props: {
       </tr>
     </thead>
   )
-  const toggles: [string, boolean, (v: boolean) => void][] = [["Compact View", compact, setCompact], ["Advance Editor", advanced, setAdvanced], ["PDF preview", preview, setPreview]]
+  const toggles: [string, boolean, (v: boolean) => void][] = [["Compact View", compact, setCompact], ["Advance Editor", advanced, setAdvanced], ["Full-page preview", preview, setPreview]]
 
   return (
     <div
@@ -225,9 +229,39 @@ export function ResultEditor(props: {
       ) : (
         <>
           {preview && (
-            props.meta.hasReport
-              ? <iframe title="PDF preview" src={`/api/lab-report?ids=${testId}&v=${props.version}`} className="h-[70vh] w-full rounded-md border" />
-              : <p className="rounded-md border p-3 text-sm text-muted-foreground">Save results to preview the PDF.</p>
+            <div className="fixed inset-0 z-50 overflow-auto bg-background p-6" role="dialog" aria-label="Report preview">
+              <div className="mx-auto max-w-5xl space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-bold">{props.testName}: report preview</h2>
+                  <div className="flex gap-2">
+                    {props.meta.hasReport && <Button variant="outline" nativeButton={false} render={<a href={`/api/lab-report?ids=${testId}&v=${props.version}`} target="_blank" rel="noopener noreferrer">Open PDF</a>} />}
+                    {props.signed && <Button variant="secondary" disabled={pending || edited || props.submitted} onClick={() => run(() => submitTests([testId]), "Released to patient", () => setPreview(false))}>{props.submitted ? "Released" : "Release this test to the patient"}</Button>}
+                    <Button onClick={() => setPreview(false)}>Close preview</Button>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">Shows the values as they are on this screen, saved or not.</p>
+                <table className="w-full border text-base">
+                  <thead className="bg-muted/60 text-left"><tr><th className="p-2">Test</th><th className="p-2">Result</th><th className="p-2">Unit</th><th className="p-2">Reference range</th></tr></thead>
+                  <tbody>
+                    {fixed.map((row) => {
+                      const ref = refFor(row, group, props.who)
+                      const v = valueOf(row.name, row.initial)
+                      const flag = flagFor(v, ref)
+                      return (
+                        <tr key={row.name} className="border-t align-top">
+                          <td className={`p-2 ${row.bold ? "font-bold" : ""}`}>{row.name}</td>
+                          <td className={`p-2 font-semibold ${flag !== "NORMAL" ? "text-destructive" : ""}`}>{v || "-"}{flag === "LOW" ? " (L)" : flag === "HIGH" ? " (H)" : flag === "CRITICAL" ? " (C)" : ""}</td>
+                          <td className="p-2">{row.unit}</td>
+                          <td className="p-2 whitespace-pre-line">{refNoteFor(row, group, props.who.sex) ?? ref}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {findings && <p className="whitespace-pre-line text-sm">{findings}</p>}
+                {impression && <p className="text-sm font-bold">Impression: {impression}</p>}
+              </div>
+            </div>
           )}
 
           {formats.length > 0 && (
@@ -249,10 +283,13 @@ export function ResultEditor(props: {
                   {head}
                   <tbody>
                     {fixed.map((row) => {
-                      const ref = refFor(row, group)
+                      const ref = refFor(row, group, props.who)
                       const value = valueOf(row.name, row.initial)
                       const flag = flagFor(value, ref)
-                      const set = (v: string) => {
+                      const set = (typed: string) => {
+                        const lim = limitDifferential(props.panelKey, values, row.name, typed)
+                        const v = lim.value
+                        if (lim.capped) toast.error("The differential count cannot be more than 100")
                         // drop values worked out from the old entry, so they are calculated again
                         setValues((all) => {
                           const next: Record<string, string> = { ...all, [row.name]: v }
@@ -272,7 +309,12 @@ export function ResultEditor(props: {
                             </td>
                             <td className={cell}>
                               <span className="flex items-center gap-1">
-                                {row.options ? (
+                                {row.options && row.editable ? (
+                                  <>
+                                    <Input id={`r-${row.name}`} list={`opt-${row.name}`} disabled={locked(row.name)} value={value} placeholder="Pick or type" onChange={(e) => set(e.target.value)} className={`w-40 ${compact ? "h-7" : ""}`} />
+                                    <datalist id={`opt-${row.name}`}>{row.options.map((o) => <option key={o} value={o} />)}</datalist>
+                                  </>
+                                ) : row.options ? (
                                   <select id={`r-${row.name}`} disabled={locked(row.name)} className={`${selectCls} w-40 ${flag !== "NORMAL" ? "border-destructive font-bold text-destructive" : ""}`} value={value} onChange={(e) => set(e.target.value)}>
                                     <option value="">-</option>
                                     {value && !row.options.includes(value) && <option>{value}</option>}
@@ -286,7 +328,7 @@ export function ResultEditor(props: {
                               </span>
                             </td>
                             <td className={cell}>{flag !== "NORMAL" && <Badge variant="destructive">{flag === "LOW" ? "Low" : flag === "HIGH" ? "High" : "Critical"}</Badge>}</td>
-                            {view.range && <td className={`${cell} font-semibold`}>{ref || "---"}</td>}
+                            {view.range && <td className={`${cell} font-semibold whitespace-pre-line`}>{refNoteFor(row, group, props.who.sex) ?? (ref || "---")}</td>}
                             <td className={cell}>
                               <input type="checkbox" aria-label={`Highlight ${row.name}`} checked={!!marks[row.name] || flag !== "NORMAL"} disabled={flag !== "NORMAL" || locked(row.name)} onChange={(e) => { setMarks((all) => ({ ...all, [row.name]: e.target.checked })); touch() }} />
                             </td>
@@ -378,6 +420,23 @@ export function ResultEditor(props: {
             </label>
           </fieldset>
 
+          <label className="block space-y-1 text-sm font-semibold">
+            Doctor&apos;s comment (printed on the report)
+            <Textarea disabled={!unlocked} rows={2} className="font-normal" placeholder="Comment for this test (optional)" value={notes[COMMENT] ?? ""} onChange={(e) => { setNotes((all) => ({ ...all, [COMMENT]: e.target.value })); touch() }} />
+          </label>
+
+          <div className="space-y-1 rounded-md border p-2">
+            <p className="text-sm font-semibold">Times printed on the report (editable)</p>
+            <div className="flex flex-wrap items-end gap-3 text-xs font-semibold">
+              {([["collectedAt", "Collection time"], ["receivedAt", "Receiving time"], ["completedAt", "Reporting time"]] as const).map(([k, label]) => (
+                <label key={k} className="space-y-1">{label}
+                  <Input type="datetime-local" className="h-8 w-52 font-normal" value={times[k]} onChange={(e) => setTimes((t) => ({ ...t, [k]: e.target.value }))} />
+                </label>
+              ))}
+              <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(() => saveTimes(testId, times), "Times saved")}>Save times</Button>
+            </div>
+          </div>
+
           {amending && touched && (
             <label className="block space-y-1 text-sm font-semibold text-destructive">
               Reason for amendment *
@@ -403,7 +462,7 @@ export function ResultEditor(props: {
         </>
       )}
 
-      <div className="space-y-1 border-t pt-2">
+      {props.canSign && <div className="space-y-1 border-t pt-2">
         <div className="flex items-center justify-between text-sm font-semibold">
           Select Signing Doctor
           <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setPasskey("")}>Clear Passkey</button>
@@ -419,8 +478,7 @@ export function ResultEditor(props: {
             <Button type="button" size="sm" variant="ghost" aria-label={reveal ? "Hide passkey" : "Show passkey"} onClick={() => setReveal(!reveal)}>{reveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
           </span>
         </div>
-        {!props.canSign && <p className="text-xs font-medium">The signing doctor types their passkey. The signature is recorded in the doctor&apos;s name.</p>}
-      </div>
+      </div>}
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-t pt-2">
         <label className="space-y-1 text-sm font-medium">
@@ -433,10 +491,10 @@ export function ResultEditor(props: {
         <div className="flex flex-wrap items-start gap-2 text-center text-[11px] font-medium">
           {props.open && !props.signed && <Button size="sm" variant="outline" disabled={pending || !hasSaved || edited || props.preliminary} title={edited ? "Save first" : undefined} onClick={() => run(() => releasePreliminary(testId), "Preliminary report released")}>Release Preliminary</Button>}
           <div title={props.open ? undefined : "Sample not received yet"}><Button size="sm" variant="outline" disabled={!props.open} onClick={editReport}>{props.signed ? "Amend Report" : "Edit Report"}</Button><p>ctrl+shift+enter</p></div>
-          <div title={saveBlock || undefined}><Button size="sm" variant="outline" disabled={blocked} onClick={save}>Save</Button><p>ctrl+enter</p></div>
+          <div title={saveBlock || undefined}><Button size="sm" disabled={blocked} onClick={save}>Save</Button><p>ctrl+enter</p></div>
           <div title={props.meta.hasReport ? undefined : "Save first"}><Button size="sm" disabled={!props.meta.hasReport || edited} nativeButton={false} render={<Link href={`/lab/report/${testId}`}>1. Review</Link>} /></div>
-          <div title={signBlock || undefined}><Button size="sm" disabled={pending || !!signBlock || !touched} onClick={saveAndSign}>2. Sign</Button><p>shift+enter</p></div>
-          <div title={props.signed ? undefined : "Sign the report first"}><Button size="sm" disabled={pending || !props.signed || edited || props.submitted} onClick={() => run(() => submitTests([testId]), "Submitted")}>3. Submit</Button></div>
+          {props.canSign && <div title={signBlock || undefined}><Button size="sm" disabled={pending || !!signBlock || !touched} onClick={saveAndSign}>2. Sign</Button><p>shift+enter</p></div>}
+          <div title={props.signed ? undefined : "Sign the report first"}><Button size="sm" disabled={pending || !props.signed || edited || props.submitted} onClick={() => run(() => submitTests([testId]), "Released to patient")}>3. Release</Button></div>
         </div>
       </div>
       {(signBlock || saveBlock) && <p className="text-right text-xs font-semibold text-amber-700">{saveBlock || signBlock}</p>}

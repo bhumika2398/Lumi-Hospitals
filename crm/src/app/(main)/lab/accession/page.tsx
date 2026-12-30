@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { getLabUser } from "@/lib/lab/session"
-import { isLabHead } from "@/lib/lab/workflow"
 import { LiveRefresh } from "@/components/dashboard/live-refresh"
 import { loadRows } from "@/components/lab/operations/data"
 import { AccessionView, type AccessionTab } from "@/components/lab/operations/accession-view"
@@ -19,7 +18,6 @@ export default async function AccessionPage({ searchParams }: { searchParams: Pr
   const user = await getLabUser()
   const sp = await searchParams
   const tab: AccessionTab = sp.tab && Object.hasOwn(TITLES, sp.tab) ? (sp.tab as AccessionTab) : "pending"
-  const head = isLabHead(user.role)
   const rows = await loadRows(user.name)
   // counted per tube, like the list below; Advanced Search covers every sample
   const count = (stages: string[]) => new Set(rows.filter((r) => !stages.length || stages.includes(r.stage)).map((r) => r.sampleId)).size
@@ -38,8 +36,7 @@ export default async function AccessionPage({ searchParams }: { searchParams: Pr
         <h1 className="text-2xl font-semibold tracking-tight">{TITLES[tab]}</h1>
         <LiveRefresh />
       </div>
-      {!head && <p className="text-sm font-medium text-foreground/80">Samples are received and rejected by the lab head. You can collect samples and print labels.</p>}
-      <AccessionView key={tab} tab={tab} head={head} rows={rows} />
+      <AccessionView key={tab} tab={tab} head rows={rows} />
     </div>
   )
 }

@@ -23,9 +23,13 @@ export const COLLECTION_TYPES = [
   { value: "B2B", label: "B2B" },
   { value: "APPOINTMENT", label: "Appointment" },
 ]
-export const PATIENT_TYPES = ["OPD", "OPIP", "ICU", "OT", "Emergency", "Labour Room", "NICU"]
+export const PATIENT_TYPES = ["OPD", "IP", "ICU", "OT", "Emergency", "Labour Room", "NICU"]
 /** Organisation used when the patient is not sent by an outside client. */
 export const IN_HOUSE = "In-house Lab"
+/** tests sent to another lab, and tests outside the standard menu: billed under their own organisation */
+export const OUTSOURCED_ORG = "Outsourced Labs"
+export const MISC_ORG = "Miscellaneous Test"
+export const ORGANISATIONS = [IN_HOUSE, OUTSOURCED_ORG, MISC_ORG]
 export const selectCls = "h-8 w-full rounded-md border bg-background px-2 text-sm"
 
 export type History = Record<string, string>

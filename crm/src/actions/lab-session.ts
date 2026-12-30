@@ -30,7 +30,7 @@ export async function labMenuState() {
   const user = await getLabUserOrNull()
   if (!user) return null
   const tests = await prisma.labTest.findMany({
-    select: { stage: true, department: true, receivedAt: true, signedAt: true, critical: true, sampleId: true, rerun: true, outsourced: true, preliminaryAt: true, assignedTo: true, orderId: true, order: { select: { emergency: true } } },
+    select: { stage: true, department: true, receivedAt: true, signedAt: true, critical: true, sampleId: true, rerun: true, outsourced: true, preliminaryAt: true, submittedAt: true, assignedTo: true, orderId: true, order: { select: { emergency: true } } },
   })
   const rows = tests.map((t) => ({ ...t, emergency: t.order.emergency }))
   const counts: Record<string, number> = Object.fromEntries(WORKLIST_FILTERS.map((f) => [f.key, rows.filter((t) => f.match(t, rows, user.name)).length]))

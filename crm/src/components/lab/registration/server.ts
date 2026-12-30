@@ -58,7 +58,8 @@ export async function patientInfo(id: string): Promise<PatientInfo | null> {
     email: p.email ?? "",
     designation: withId("designation"),
     patientType: last?.patientType ?? "OPD",
-    organisation: last?.organisation ?? "In-house Lab",
+    // the special organisations belong to one bill, not to the patient
+    organisation: last?.organisation === "Outsourced Labs" || last?.organisation === "Miscellaneous Test" ? "In-house Lab" : (last?.organisation ?? "In-house Lab"),
     referrer: last?.referrer ?? "SELF",
     consultingDoctor: last?.consultingDoctor ?? "",
     mrn: withId("mrn"),
@@ -76,11 +77,15 @@ const codeFor = (name: string) =>
   (name.match(/\[([^\]]+)\]|\(([^)]+)\)/)?.slice(1).find(Boolean) ??
     (name.split(/[\s/&-]+/).length > 1 ? name.split(/[\s/&-]+/).map((w) => w[0]).join("") : name.slice(0, 4))).toUpperCase().slice(0, 8)
 
+const OUT_SUFFIX = " (Outsourced)"
 const groupRank = (g: string) => (TEST_GROUPS.indexOf(g) + 1 || TEST_GROUPS.length + 1)
 
 /** Bookable tests: the hospital's report formats plus the LAB rate card. Prices come from the rate card. */
 export async function testCatalog(): Promise<CatalogTest[]> {
-  const rates = await prisma.rateItem.findMany({ where: { category: "LAB", active: true }, orderBy: { name: "asc" } })
+  const [rates, outsourced] = await Promise.all([
+    prisma.rateItem.findMany({ where: { category: "LAB", active: true }, orderBy: { name: "asc" } }),
+    prisma.rateItem.findMany({ where: { category: "OUTSOURCED", active: true }, orderBy: { name: "asc" } }),
+  ])
   const price = new Map(rates.map((r) => [r.name.toLowerCase(), Number(r.price)]))
   const titles = new Set(LAB_PANELS.map((p) => p.title.toLowerCase()))
   return [
@@ -97,6 +102,8 @@ export async function testCatalog(): Promise<CatalogTest[]> {
     ...rates
       .filter((r) => !titles.has(r.name.toLowerCase()))
       .map((r) => ({ name: r.name, code: codeFor(r.name), panelKey: "custom", department: r.group?.toUpperCase() || "OTHER", group: "Other Rate Card Items", sampleType: sampleTypeFor(undefined), price: Number(r.price), parameters: [] as string[] })),
+    // billed under "<name> (Outsourced)" so they never clash with the in-house test of the same name
+    ...outsourced.map((r) => ({ name: `${r.name}${OUT_SUFFIX}`, code: "OUT-" + codeFor(r.name), panelKey: "custom", department: "OUTSOURCED", group: "Outsourced Tests", sampleType: sampleTypeFor(undefined), price: Number(r.price), parameters: [] as string[] })),
   ].sort((a, b) => groupRank(a.group) - groupRank(b.group))
 }
 
@@ -116,7 +123,7 @@ export async function priceLists(): Promise<Lists> {
       })
   const unique = (list: PriceList[]) => [...new Map(list.map((l) => [l.name, l])).values()]
   return {
-    organisations: [{ name: "In-house Lab", discount: 0 }],
+    organisations: [{ name: "In-house Lab", discount: 0 }, { name: "Outsourced Labs", discount: 0 }, { name: "Miscellaneous Test", discount: 0 }],
     referrals: unique([{ name: "SELF", discount: 0 }, ...of("referrals"), ...doctors.map((d) => ({ name: d.name, discount: 0 }))]),
     discounts: [5, 10, 15, 20, 25, 50, 100].map((n) => ({ name: n === 100 ? "Full waiver (100%)" : `${n}% discount`, discount: n })),
     doctors: doctors.map((d) => d.name),

@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { printLabel } from "@/components/patients/uhid-barcode"
 import { createLabOrder, type OrderInput } from "@/actions/lab-flow"
 import { code128Svg } from "@/lib/barcode"
-import { COLLECTION_TYPES, istInput, rupees, selectCls, type CatalogTest, type Lists, type PatientInfo } from "./shared"
+import { COLLECTION_TYPES, MISC_ORG, OUTSOURCED_ORG, istInput, rupees, selectCls, type CatalogTest, type Lists, type PatientInfo } from "./shared"
 import { TestPicker } from "./test-picker"
 
 type Line = { test: CatalogTest; price: string; concession: string }
@@ -63,6 +63,7 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
   const [concession, setConcession] = useState("")
   const [additional, setAdditional] = useState("")
   const [comment, setComment] = useState("")
+  const [sampleStatus, setSampleStatus] = useState<"WAITING" | "COLLECTED" | "RECEIVED">("WAITING")
   const [advance, setAdvance] = useState("")
   const [mode, setMode] = useState<Mode>(MODES[0])
   const [reference, setReference] = useState("")
@@ -78,6 +79,16 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
     setDiscountName(disc)
     const pct = percentFor(org, ref, disc)
     if (pct !== percent) setLines((all) => all.map((l) => ({ ...l, concession: off(num(l.price), pct) })))
+  }
+  // each organisation bills its own kind of test
+  const visibleFor = (org: string) => tests.filter((t) => (org === OUTSOURCED_ORG ? t.group === "Outsourced Tests" : org === MISC_ORG ? t.group === "Other Rate Card Items" : t.group !== "Outsourced Tests"))
+  const visible = visibleFor(organisation)
+  const [misc, setMisc] = useState({ name: "", price: "" })
+  const addMisc = () => {
+    const name = misc.name.trim()
+    if (!name || !(Number(misc.price) >= 0) || misc.price === "") return void toast.error("Enter the test name and its price")
+    add({ name, code: "MISC", panelKey: "custom", department: "OTHER", group: "Other Rate Card Items", sampleType: "Serum", price: Number(misc.price), parameters: [] })
+    setMisc({ name: "", price: "" })
   }
   const patch = (i: number, p: Partial<Line>) => setLines((all) => all.map((l, j) => (j === i ? { ...l, ...p } : l)))
   const add = (test: CatalogTest) => setLines((all) => [...all, { test, price: test.price === null ? "" : String(test.price), concession: test.price === null ? "" : off(test.price, percent) }])
@@ -105,6 +116,7 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
         sampleCollectAt: collectAt,
         billTime: bookedTouched ? bookedAt : undefined,
         comment,
+        sampleStatus,
         collectionType: type,
         mrn: patient.mrn,
         nationalId: patient.nationalId,
@@ -130,12 +142,12 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
       <Card>
         <CardContent className="space-y-3">
           <p className="text-lg font-semibold">Bill confirmed for {patient.name} ({patient.uhid})</p>
+          <p className="rounded-md bg-emerald-50 p-2 text-sm font-medium text-emerald-800">Done. Print the labels for the tubes. The {done.testIds.length} test(s) are {sampleStatus === "RECEIVED" ? "in Pending Reports: enter the values, review and sign." : sampleStatus === "COLLECTED" ? "waiting in Accession: receive the sample there, then enter the values, review and sign." : "waiting in Accession: collect the sample and receive it there, then enter the values, review and sign."}</p>
           <p className="text-sm">{lines.map((l) => l.test.name).join(", ")} · Payable {rupees(payable)} · Paid {rupees(paid)} · Due {rupees(due)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button nativeButton={false} render={<Link href={`/lab/order/${done.orderId}`}>Receive all {done.testIds.length} test(s) &amp; enter values</Link>} />
             <Button variant="outline" nativeButton={false} render={<a href={`/api/pdf/bill/${done.billId}`} target="_blank" rel="noopener noreferrer">Print invoice</a>} />
             <Button variant="outline" nativeButton={false} render={<a href={`/api/sample-label?ids=${done.testIds.join(",")}`} target="_blank" rel="noopener noreferrer">Print tube labels</a>} />
-            <Button variant="outline" nativeButton={false} render={<Link href="/lab/accession?tab=collection">Go to accession</Link>} />
+            <Button nativeButton={false} render={<Link href="/lab/accession?tab=pending">Go to Accession</Link>} />
             <Button variant="ghost" onClick={onNew}>New registration</Button>
           </div>
         </CardContent>
@@ -200,10 +212,18 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
               ))}
               <div className={ROW}>
                 <span>{lines.length + 1}</span>
-                <TestPicker tests={tests} exclude={lines.map((l) => l.test.name)} onPick={add} autoFocus />
+                <TestPicker tests={visible} exclude={lines.map((l) => l.test.name)} onPick={add} autoFocus />
                 <Input disabled value="0" aria-label="Price" />
                 <Input disabled value="0" aria-label="Concession" />
               </div>
+              {organisation === MISC_ORG && (
+                <div className="flex flex-wrap items-end gap-2 rounded-md border bg-muted/30 p-2">
+                  <label className="space-y-1 text-xs font-medium">Miscellaneous test name<Input value={misc.name} onChange={(e) => setMisc((m) => ({ ...m, name: e.target.value }))} className="w-64" /></label>
+                  <label className="space-y-1 text-xs font-medium">Price (₹)<Input type="number" min={0} value={misc.price} onChange={(e) => setMisc((m) => ({ ...m, price: e.target.value }))} className="w-28" /></label>
+                  <Button type="button" size="sm" onClick={addMisc}>Add test</Button>
+                </div>
+              )}
+              {organisation === OUTSOURCED_ORG && <p className="text-xs text-muted-foreground">Outsourced Labs: only the tests sent to another lab are listed, at the outsourced prices. Send the sample from Laboratory → Outsourced Lab Reports.</p>}
               <button type="button" className="ml-auto block text-xs text-primary underline" onClick={() => setMore((m) => !m)}>{more ? "Show Less" : "Show More"}</button>
             </CardContent>
           </Card>
@@ -226,6 +246,13 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="space-y-1"><span className="text-xs">Concession</span><Input type="number" min={0} step="0.01" placeholder="₹0" value={concession} onChange={(e) => setConcession(e.target.value)} /></label>
                 <label className="space-y-1"><span className="text-xs">Bill Additional Amount</span><Input type="number" min={0} step="0.01" placeholder="₹0" value={additional} onChange={(e) => setAdditional(e.target.value)} /></label>
+                <label className="space-y-1"><span className="text-xs font-semibold">Sample status</span>
+                  <select className="h-9 w-full rounded-lg border bg-background px-2 text-sm" value={sampleStatus} onChange={(e) => setSampleStatus(e.target.value as "WAITING" | "COLLECTED" | "RECEIVED")}>
+                    <option value="WAITING">Not collected yet (collect it in Accession)</option>
+                    <option value="COLLECTED">Sample collected (goes to Accession)</option>
+                    <option value="RECEIVED">Sample collected and received (goes to Pending Reports)</option>
+                  </select>
+                </label>
                 <label className="space-y-1"><span className="text-xs">Important Comment</span><Input maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -262,7 +289,7 @@ export function BillPatient({ patient, tests, lists, collectionType, onBack, onN
           <CardContent className="space-y-3 text-sm">
             <h3 className="font-semibold">Price List Details</h3>
             <label className="block space-y-1"><span className="text-xs">Organisation Price List</span>
-              <select className={selectCls} value={organisation} onChange={(e) => pickList(e.target.value, referrer, discountName)}>
+              <select className={selectCls} value={organisation} onChange={(e) => { const v = e.target.value; const ok = new Set(visibleFor(v).map((t) => t.name)); setLines((all) => all.filter((l) => ok.has(l.test.name) || (v === MISC_ORG && l.test.code === "MISC"))); pickList(v, referrer, discountName) }}>
                 {!lists.organisations.some((o) => o.name === organisation) && <option>{organisation}</option>}
                 {lists.organisations.map((o) => <option key={o.name} value={o.name}>{o.name}{o.discount ? ` (${o.discount}% off)` : ""}</option>)}
               </select>

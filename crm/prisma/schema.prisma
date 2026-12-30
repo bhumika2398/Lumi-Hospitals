@@ -1509,10 +1509,36 @@ model LabTest {
   createdAt    DateTime        @default(now())
 
   events LabEvent[]
+  criticalAlerts CriticalAlert[]
 
   @@index([orderId])
   @@index([stage])
   @@index([sampleId])
+}
+
+// A result that crossed a critical limit (src/lib/lab/critical.ts). Created automatically when results are saved;
+// the call to the doctor (who informed whom, when, read-back) is logged on it. Feeds the monthly critical value report.
+model CriticalAlert {
+  id           String    @id @default(cuid())
+  testId       String
+  test         LabTest   @relation(fields: [testId], references: [id], onDelete: Cascade)
+  analyte      String
+  value        String
+  unit         String?
+  limitText    String
+  department   String
+  detectedAt   DateTime  @default(now())
+  informedBy   String?
+  informedTo   String?
+  informedRole String?
+  phone        String?
+  calledAt     DateTime?
+  readBack     Boolean   @default(false)
+  notes        String?
+  loggedBy     String?
+
+  @@unique([testId, analyte])
+  @@index([detectedAt])
 }
 
 model LabEvent {
@@ -1537,4 +1563,264 @@ model LabRecord {
   updatedAt DateTime @updatedAt
 
   @@index([kind])
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Lab Inventory Management + Quality Control (linked; append-only ledgers)
+// ─────────────────────────────────────────────────────────────────────────
+
+model InvItem {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  category      String   @default("Reagent")
+  manufacturer  String   @default("")
+  catalogNo     String   @default("")
+  packSize      String   @default("")
+  unit          String   @default("units")
+  minStock      Int      @default(0)
+  reorderLevel  Int      @default(0)
+  reorderQty    Int      @default(0)
+  storage       String   @default("")
+  tempMin       Float?
+  tempMax       Float?
+  department    String   @default("")
+  mappedTests   String   @default("")
+  requiresQc    Boolean  @default(false)
+  nearExpiryDays Int     @default(30)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  batches       InvBatch[]
+  purchases     InvPurchase[]
+}
+
+model InvSupplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String   @default("")
+  phone     String   @default("")
+  email     String   @default("")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  purchases InvPurchase[]
+}
+
+model InvPurchase {
+  id            String   @id @default(cuid())
+  prNumber      String   @unique
+  poNumber      String   @default("")
+  itemId        String
+  item          InvItem  @relation(fields: [itemId], references: [id])
+  supplierId    String?
+  supplier      InvSupplier? @relation(fields: [supplierId], references: [id])
+  quantity      Int
+  receivedQty   Int      @default(0)
+  department    String   @default("")
+  requiredBy    String   @default("")
+  justification String   @default("")
+  unitPrice     Float    @default(0)
+  status        String   @default("REQUESTED")
+  requestedBy   String
+  approvedBy    String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  batches       InvBatch[]
+  @@index([status])
+}
+
+model InvBatch {
+  id           String   @id @default(cuid())
+  itemId       String
+  item         InvItem  @relation(fields: [itemId], references: [id])
+  purchaseId   String?
+  purchase     InvPurchase? @relation(fields: [purchaseId], references: [id])
+  lotNo        String
+  qtyReceived  Int
+  expiry       DateTime
+  status       String   @default("PENDING_INSPECTION")
+  receivedBy   String
+  receivedAt   DateTime @default(now())
+  packagingOk  Boolean?
+  quantityOk   Boolean?
+  labelOk      Boolean?
+  docsOk       Boolean?
+  tempOk       Boolean?
+  inspectNote  String   @default("")
+  inspectedBy  String   @default("")
+  inspectedAt  DateTime?
+  acceptedBy   String   @default("")
+  acceptedAt   DateTime?
+  rejectReason String   @default("")
+  location     String   @default("Central store")
+  openedAt     DateTime?
+  txns         InvTxn[]
+  verifications QcVerification[]
+  @@index([itemId])
+  @@index([status])
+}
+
+// Immutable ledger: signed delta per row. Balance = SUM(delta) per batch+location.
+model InvTxn {
+  id             String   @id @default(cuid())
+  batchId        String
+  batch          InvBatch @relation(fields: [batchId], references: [id])
+  type           String
+  location       String
+  delta          Int
+  reference      String   @default("")
+  reason         String   @default("")
+  idempotencyKey String?  @unique
+  createdBy      String
+  createdAt      DateTime @default(now())
+  @@index([batchId])
+  @@index([type])
+}
+
+model InvAdjustment {
+  id          String   @id @default(cuid())
+  batchId     String
+  location    String
+  delta       Int
+  reason      String
+  status      String   @default("PENDING")
+  requestedBy String
+  decidedBy   String   @default("")
+  decisionNote String  @default("")
+  createdAt   DateTime @default(now())
+  decidedAt   DateTime?
+}
+
+model InvTempLog {
+  id        String   @id @default(cuid())
+  storage   String
+  temp      Float
+  min       Float?
+  max       Float?
+  deviation Boolean  @default(false)
+  note      String   @default("")
+  createdBy String
+  createdAt DateTime @default(now())
+}
+
+model QcLot {
+  id           String   @id @default(cuid())
+  material     String
+  manufacturer String   @default("")
+  lotNo        String
+  level        String   @default("Level 1")
+  expiry       DateTime
+  openedAt     DateTime?
+  stabilityDays Int     @default(0)
+  storage      String   @default("")
+  active       Boolean  @default(true)
+  createdBy    String
+  createdAt    DateTime @default(now())
+  targets      QcTarget[]
+  results      QcResult[]
+}
+
+model QcTarget {
+  id         String  @id @default(cuid())
+  lotId      String
+  lot        QcLot   @relation(fields: [lotId], references: [id])
+  analyte    String
+  instrument String  @default("")
+  unit       String  @default("")
+  mean       Float
+  sd         Float
+  source     String  @default("")
+  createdAt  DateTime @default(now())
+  @@index([lotId])
+}
+
+model QcConfig {
+  id          String  @id @default(cuid())
+  analyte     String
+  instrument  String  @default("")
+  rules       String  @default("1-3s,2-2s,R-4s,4-1s,10x")
+  warnRules   String  @default("1-2s")
+  frequencyHours Int  @default(24)
+  holdOnFail  Boolean @default(true)
+  updatedBy   String
+  updatedAt   DateTime @default(now())
+  @@unique([analyte, instrument])
+}
+
+// Append-only. Corrections create a new row that supersedes an earlier one.
+model QcResult {
+  id           String   @id @default(cuid())
+  lotId        String
+  lot          QcLot    @relation(fields: [lotId], references: [id])
+  analyte      String
+  instrument   String   @default("")
+  targetMean   Float
+  targetSd     Float
+  unit         String   @default("")
+  observed     Float
+  sdi          Float
+  violations   String   @default("")
+  warnings     String   @default("")
+  reagentBatchId String?
+  runLabel     String   @default("")
+  operator     String
+  comment      String   @default("")
+  supersedes   String?
+  createdAt    DateTime @default(now())
+  @@index([lotId, analyte, instrument])
+}
+
+model QcReview {
+  id        String   @id @default(cuid())
+  resultId  String
+  decision  String
+  reason    String   @default("")
+  reviewer  String
+  createdAt DateTime @default(now())
+  @@index([resultId])
+}
+
+model QcHold {
+  id          String   @id @default(cuid())
+  analyte     String
+  instrument  String   @default("")
+  resultId    String
+  reason      String
+  investigation String @default("")
+  createdAt   DateTime @default(now())
+  releasedAt  DateTime?
+  releasedBy  String   @default("")
+  releaseReason String @default("")
+  @@index([analyte])
+}
+
+model QcVerification {
+  id          String   @id @default(cuid())
+  batchId     String
+  batch       InvBatch @relation(fields: [batchId], references: [id])
+  analyte     String   @default("")
+  instrument  String   @default("")
+  status      String   @default("PENDING")
+  lotId       String?
+  observation String   @default("")
+  recordedBy  String   @default("")
+  decidedBy   String   @default("")
+  decisionNote String  @default("")
+  createdAt   DateTime @default(now())
+  decidedAt   DateTime?
+  @@index([batchId])
+}
+
+// Tamper-evident audit trail: each row hashes the previous row.
+model LabAudit {
+  id        String   @id @default(cuid())
+  seq       Int      @unique @default(autoincrement())
+  module    String
+  action    String
+  entity    String
+  entityId  String
+  actor     String
+  detail    String   @default("")
+  prevHash  String   @default("")
+  hash      String
+  createdAt DateTime @default(now())
 }

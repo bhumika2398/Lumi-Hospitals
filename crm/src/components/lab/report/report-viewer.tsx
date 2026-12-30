@@ -18,6 +18,7 @@ export function ReportViewer({ patientId, testId, scopes, initialScope, initialD
   const [doc, setDoc] = useState(initialDoc) // standard | smart | v2 | compact | report
   const [letterhead, setLetterhead] = useState(true)
   const [hours, setHours] = useState(0)
+  const [full, setFull] = useState(false)
   const { pending, run } = useLabAction()
   const scope = scopes.find((s) => s.key === scopeKey) ?? scopes[0]
   const head = letterhead ? "" : "&letterhead=0"
@@ -63,7 +64,9 @@ export function ReportViewer({ patientId, testId, scopes, initialScope, initialD
           </div>
         </div>
         {doc === "smart" && summary}
-        {url ? <iframe key={url} title="Lab report PDF" src={url} className="h-[75vh] w-full rounded-md border" /> : <p className="rounded-lg border p-6 text-sm font-medium">No results saved for this order yet.</p>}
+        {url && <div className="flex justify-end"><Button size="sm" variant="outline" onClick={() => setFull(true)}>View full page</Button></div>}
+        {url && full && <Button className="fixed top-3 right-6 z-[60]" onClick={() => setFull(false)}>Close full page</Button>}
+        {url ? <iframe key={url} title="Lab report PDF" src={url} className={full ? "fixed inset-0 z-50 h-screen w-screen bg-background" : "h-[75vh] w-full rounded-md border"} /> : <p className="rounded-lg border p-6 text-sm font-medium">No results saved for this order yet.</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" nativeButton={false} render={<Link href={`/lab/test/${testId}`}>Edit / Amend Values</Link>} />
           <Button disabled={pending || !scope.canSubmit} title={scope.canSubmit ? undefined : "Nothing left to submit"} onClick={() => run(() => submitTests(scope.ids), "Submitted")}>{scope.ids.length > 1 ? "Submit All" : "Submit"}</Button>

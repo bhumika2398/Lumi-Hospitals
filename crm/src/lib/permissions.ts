@@ -35,7 +35,7 @@ export const ROLE_DEFAULTS: Record<string, Scope[]> = {
   LAB_HEAD: ["lab", "lab-finance"],
   LAB_TECHNICIAN: ["lab"],
   DOCTOR: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "follow-ups", "clinical", "calendar", "schedule"],
-  RECEPTIONIST: ["lab", "rate-card", "directory", "dashboard", "patients", "appointments", "queue", "waiting-list", "follow-ups", "communications", "calendar", "schedule"],
+  RECEPTIONIST: ["rate-card", "directory", "dashboard", "patients", "appointments", "queue", "waiting-list", "follow-ups", "communications", "calendar", "schedule"],
   BILLING: ["rate-card", "directory", "dashboard", "patients", "billing", "finance", "services", "reports", "inventory"],
 }
 

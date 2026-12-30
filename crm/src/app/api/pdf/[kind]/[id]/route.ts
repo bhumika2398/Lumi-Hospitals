@@ -29,6 +29,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   if (!crmUser) return new NextResponse("Unauthorized", { status: 401 })
 
   const { kind, id } = await params
+  // saved patient-history prints are served by their own route (entity id = <patientId>-<timestamp>)
+  if (kind === "history" && ID_RE.test(id) && id.lastIndexOf("-") > 0) {
+    const q = new URL(req.url).searchParams.get("download") === "1" ? "&download=1" : ""
+    return NextResponse.redirect(new URL(`/api/patient-history/${id.slice(0, id.lastIndexOf("-"))}?saved=${id}${q}`, req.url))
+  }
   // Invoices and reports opened from inside the Laboratory are checked against the lab portal sign-in.
   const labUser = kind === "bill" || kind === "report" ? await getLabUserOrNull() : null
   const isLabDocument = !!labUser && !!(await prisma.labOrder.findFirst({ where: kind === "bill" ? { billId: id } : { tests: { some: { reportId: id } } }, select: { id: true } }))

@@ -11,7 +11,7 @@ const DOMAIN = (process.env.LUMI_EMAIL_DOMAIN || "lumihospital.in").trim()
 async function main() {
   const accounts = [
     { name: "Dr. Mubeen Ahmed M", email: `labhead@${DOMAIN}`, role: "LAB_HEAD" as const, env: "LUMI_LAB_HEAD_PASSWORD" },
-    { name: "Lab Technician", email: `labtech@${DOMAIN}`, role: "LAB_TECHNICIAN" as const, env: "LUMI_LAB_TECH_PASSWORD" },
+    { name: "Afreen", email: `labtech@${DOMAIN}`, role: "LAB_TECHNICIAN" as const, env: "LUMI_LAB_TECH_PASSWORD" },
   ]
   for (const a of accounts) {
     if (await prisma.user.findUnique({ where: { email: a.email } })) {

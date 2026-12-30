@@ -101,7 +101,12 @@ export async function build(kind: PdfKind, id: string): Promise<Built | null> {
     case "bill": {
       const b = await prisma.bill.findUnique({ where: { id }, include: { patient: true, items: true, payments: { orderBy: { paidAt: "asc" } }, insurance: true, service: true } })
       if (!b) return null
+      // laboratory bills carry the lab technician's name
+      const technician = (await prisma.labOrder.findUnique({ where: { billId: b.id }, select: { id: true } }))
+        ? await prisma.user.findFirst({ where: { role: "LAB_TECHNICIAN", active: true }, orderBy: { createdAt: "asc" }, select: { name: true } })
+        : null
       const result = await generatePdf("bill", {
+        verifiedBy: technician?.name,
         billNumber: b.billNumber,
         issuedAt: b.issuedAt,
         status: b.status,

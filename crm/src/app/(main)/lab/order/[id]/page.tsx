@@ -39,14 +39,15 @@ export default async function LabOrderEntryPage({ params }: { params: Promise<{ 
           status: STAGE_LABEL[t.stage as Stage],
           sampleType: t.sampleType,
           group: (t.report?.sampleGroup as SampleGroup) ?? defaultGroup(p.gender, age, p.dob),
+          who: { ageDays: p.dob ? Math.floor((Date.now() - p.dob.getTime()) / 86_400_000) : null, sex: p.gender },
           values: Object.fromEntries(t.report?.labResults.map((r) => [r.testName, r.value]) ?? []),
           marks: Object.fromEntries(t.report?.labResults.map((r) => [r.testName, r.highlight]) ?? []),
           findings: t.report?.findings ?? "",
           impression: t.report?.impression ?? "",
         }))}
         signers={signers}
-        signer={isLabHead(user.role) ? user.id : ""}
-        head={isLabHead(user.role)}
+        signer={isLabHead(user.role) ? user.id : (signers[0]?.id ?? "")}
+        head
       />
     </div>
   )
